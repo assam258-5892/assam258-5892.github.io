@@ -1,0 +1,504 @@
+<title>RPR Fix Directions</title>
+<style>
+  :root {
+    --ground: #f6f7f9; --surface: #ffffff; --surface-2: #edf0f4;
+    --ink: #14181e; --ink-2: #3d4650; --muted: #5f6975;
+    --line: #dde2e8; --line-2: #c2cad4;
+    --l1: #2f6690; --l2: #0b7a5e; --l3: #a3560c;
+    --l4: #7b3ea8; --l5: #10707f; --l6: #6c7684;
+    --brick: #a1382f; --brick-soft: #f8e6e3; --green: #2f6b4f; --amber: #8f5a08;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --shadow: 0 1px 2px rgba(20,24,30,.05), 0 1px 1px rgba(20,24,30,.03);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #101318; --surface: #181c23; --surface-2: #1f242c;
+      --ink: #e5e9ef; --ink-2: #b8c1cc; --muted: #8d97a4;
+      --line: #272d36; --line-2: #39414d;
+      --l1: #79b3da; --l2: #45c49c; --l3: #e0954b;
+      --l4: #bd8ad8; --l5: #4cbccd; --l6: #98a2b0;
+      --brick: #e08279; --brick-soft: #2e1c1a; --green: #6cc19a; --amber: #d6a04e;
+      --shadow: 0 1px 2px rgba(0,0,0,.45);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #101318; --surface: #181c23; --surface-2: #1f242c;
+    --ink: #e5e9ef; --ink-2: #b8c1cc; --muted: #8d97a4;
+    --line: #272d36; --line-2: #39414d;
+    --l1: #79b3da; --l2: #45c49c; --l3: #e0954b;
+    --l4: #bd8ad8; --l5: #4cbccd; --l6: #98a2b0;
+    --brick: #e08279; --brick-soft: #2e1c1a; --green: #6cc19a; --amber: #d6a04e;
+    --shadow: 0 1px 2px rgba(0,0,0,.45);
+  }
+
+  :root[data-theme="light"] {
+    --ground: #f6f7f9; --surface: #ffffff; --surface-2: #edf0f4;
+    --ink: #14181e; --ink-2: #3d4650; --muted: #5f6975;
+    --line: #dde2e8; --line-2: #c2cad4;
+    --l1: #2f6690; --l2: #0b7a5e; --l3: #a3560c;
+    --l4: #7b3ea8; --l5: #10707f; --l6: #6c7684;
+    --brick: #a1382f; --brick-soft: #f8e6e3; --green: #2f6b4f; --amber: #8f5a08;
+    --shadow: 0 1px 2px rgba(20,24,30,.05), 0 1px 1px rgba(20,24,30,.03);
+  }
+
+  body {
+    background: var(--ground); color: var(--ink);
+    font-family: var(--sans); line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1120px; margin: 0 auto; padding: 42px 22px 78px;
+    display: flex; flex-direction: column; gap: 40px;
+  }
+
+  header { display: flex; flex-direction: column; gap: 15px; }
+
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .13em;
+    text-transform: uppercase; color: var(--muted);
+  }
+
+  h1 {
+    font-family: var(--mono); font-size: clamp(21px, 3.4vw, 30px);
+    font-weight: 600; letter-spacing: -.02em; line-height: 1.22;
+    text-wrap: balance; margin: 0;
+  }
+
+  h2 {
+    font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--ink);
+    margin: 0; padding-bottom: 9px; border-bottom: 1px solid var(--line);
+  }
+
+  p { margin: 0; }
+
+  .lede { max-width: 68ch; color: var(--ink-2); font-size: 15px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  code {
+    font-family: var(--mono); font-size: .875em;
+    background: var(--surface-2); padding: 1px 4px; border-radius: 3px;
+  }
+
+  .prose {
+    max-width: 72ch; font-size: 14px; color: var(--ink-2);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+
+  .prose p.fine {
+    font-size: 12.5px; color: var(--muted); line-height: 1.62;
+    border-left: 2px solid var(--line-2); padding-left: 12px;
+  }
+
+  /* ---- verdict tally ---- */
+  .tally { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  .tally div {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+    padding: 8px 13px; display: flex; align-items: baseline; gap: 8px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+  }
+
+  .tally b { font-size: 17px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .tally .bad b { color: var(--brick); }
+  .tally .warn b { color: var(--amber); }
+  .tally .ok b { color: var(--green); }
+
+  /* ---- module section ---- */
+  .mod { display: flex; flex-direction: column; gap: 15px; }
+
+  .modhead {
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    border-bottom: 2px solid var(--lane); padding-bottom: 8px;
+  }
+  .modhead h2 { border: 0; padding: 0; color: var(--lane); }
+  .modhead .path { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .modhead .cnt {
+    margin-left: auto; font-family: var(--mono); font-size: 11px;
+    color: var(--muted); white-space: nowrap;
+  }
+  .modnote { font-size: 13px; color: var(--ink-2); max-width: 74ch; }
+
+  /* ---- defect card ---- */
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-left: 3px solid var(--lane); border-radius: 5px;
+    padding: 14px 16px 16px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+
+  .card > .head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .card .code {
+    font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--ink);
+  }
+  .card .ttl { font-size: 13.5px; color: var(--ink-2); flex: 1 1 26ch; line-height: 1.45; }
+
+  .pill {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .06em;
+    text-transform: uppercase; font-weight: 600;
+    padding: 2px 7px; border-radius: 3px; white-space: nowrap;
+    border: 1px solid currentColor;
+  }
+  .pill.wrong { color: var(--brick); background: var(--brick-soft); }
+  .pill.incomplete { color: var(--amber); }
+  .pill.under { color: var(--l6); }
+  .pill.high { color: var(--brick); background: var(--brick-soft); }
+  .pill.deferred, .pill.masked { color: var(--l6); }
+  .pill.band { color: var(--muted); border-style: dashed; }
+
+  .row { display: flex; gap: 11px; align-items: baseline; }
+  .row > .k {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+    flex: 0 0 7.5em; padding-top: 2px;
+  }
+  .row > .v { font-size: 13px; color: var(--ink-2); flex: 1; line-height: 1.62; }
+  .row > .v b { color: var(--ink); font-weight: 600; }
+
+  .row.fix > .v { color: var(--ink); }
+  .row.corr { background: var(--surface-2); border-radius: 4px; padding: 9px 11px; margin: 0 -11px; }
+  .row.corr > .k { color: var(--amber); }
+
+  .sites { display: flex; flex-wrap: wrap; gap: 5px; }
+  .sites span {
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+    background: var(--surface-2); border: 1px solid var(--line);
+    padding: 1px 6px; border-radius: 3px; white-space: nowrap;
+  }
+
+  pre {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.62;
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 4px; margin: 0; color: var(--ink-2);
+    padding: 11px 13px; overflow-x: auto;
+  }
+
+  .repro { display: flex; flex-direction: column; gap: 6px; }
+  .reprolab {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .07em;
+    text-transform: uppercase; font-weight: 600; display: inline-flex; gap: 7px;
+  }
+  .reprolab .recorded { color: var(--green); }
+  .reprolab .derived { color: var(--amber); }
+  .reprolab .none { color: var(--l6); }
+  .reprolab span.exp { color: var(--muted); font-weight: 400; letter-spacing: 0;
+                       text-transform: none; font-family: var(--sans); font-size: 11.5px; }
+
+  /* ---- figures ---- */
+  figure {
+    margin: 0; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 5px; padding: 16px 18px 14px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  figure .scroller { overflow-x: auto; }
+  figcaption { font-size: 12.5px; color: var(--muted); line-height: 1.62; max-width: 74ch; }
+  figcaption b { color: var(--ink-2); font-weight: 600; }
+  svg { display: block; }
+  svg text { font-family: var(--mono); fill: var(--ink-2); }
+
+  /* ---- tables ---- */
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13px; }
+  th {
+    text-align: left; font-family: var(--mono); font-size: 11px;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    font-weight: 600; padding: 0 12px 8px 0; border-bottom: 1px solid var(--line-2);
+  }
+  td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.m { font-family: var(--mono); font-size: 11.5px; }
+  td.nw, th:first-child { white-space: nowrap; width: 1%; padding-right: 14px; }
+
+  /* ---- ordering ---- */
+  .steps { display: flex; flex-direction: column; gap: 10px; counter-reset: s; }
+  .step {
+    display: flex; gap: 13px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 5px; padding: 12px 15px;
+  }
+  .step .n {
+    font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--l1);
+    flex: 0 0 auto; font-variant-numeric: tabular-nums; line-height: 1.2;
+  }
+  .step .body { display: flex; flex-direction: column; gap: 4px; }
+  .step .what { font-family: var(--mono); font-size: 12.5px; color: var(--ink); font-weight: 600; }
+  .step .why { font-size: 12.5px; color: var(--ink-2); }
+
+  footer {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.8;
+    color: var(--muted); border-top: 1px solid var(--line); padding-top: 20px;
+  }
+
+  a { color: var(--l1); }
+  :focus-visible { outline: 2px solid var(--l1); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Row pattern recognition &middot; 17 open &middot; directions re-derived and refuted</div>
+    <h1>Fix directions, re-examined &mdash; not one survived intact</h1>
+    <p class="lede">
+      The tree under audit is
+      <a href="https://github.com/assam258-5892/postgres/tree/RPR-20260819">assam258-5892/postgres
+      &middot; RPR-20260819</a> (<code>RPR-patch..RPR</code>, 44 commits). All <b>17</b> items &mdash; the ledger's
+      <b>13</b> open ones plus the <b>masked</b> W3/Z3 and the <b>three</b> deferred &mdash; were read again from the
+      code, and <strong>the fix directions the ledger records were themselves put under audit.</strong>
+    </p>
+    <p class="lede">
+      The result is blunt. <strong>All 17 defects are real at HEAD, and not one direction stood as SOUND</strong> &mdash;
+      three had the <b>wrong layer or mechanism</b>, eight <b>missed a site the same fix must touch</b>, and five
+      <b>named a file but no mechanism</b>. A refutation pass then challenged <b>15</b> of the <b>17</b> re-derived
+      directions, and many of those challenges held. The <b>Correction</b> line on each card is that result.
+    </p>
+    <p class="lede">
+      <strong>Nothing was executed.</strong> No server was started while writing this, so every reproduction carries a
+      <span class="reprolab"><span class="recorded">recorded</span></span> or
+      <span class="reprolab"><span class="derived">derived</span></span> label &mdash;
+      <b>recorded</b> means a regression in the tree already pins that behaviour in expected output, <b>derived</b> means
+      it was constructed by reading code and never run. Erase that distinction and this document stops being evidence
+      and becomes assertion.
+    </p>
+    <div class="tally">
+      <div><b>17</b><span>confirmed real</span></div>
+      <div class="ok"><b>0</b><span>SOUND</span></div>
+      <div class="bad"><b>3</b><span>wrong</span></div>
+      <div class="warn"><b>8</b><span>incomplete</span></div>
+      <div><b>5</b><span>underspecified</span></div>
+      <div class="warn"><b>15</b><span>challenged on review</span></div>
+      <div class="ok"><b>2</b><span>recorded repro</span></div>
+    </div>
+  </header>
+
+  <div class="prose">
+    <h2>How to read this</h2>
+    <p>
+      Every card has the same six rows. <b>Evidence</b> establishes with <code>file:line</code> that the defect is at
+      HEAD; <b>Direction</b> is re-derived from the code, not inherited; and <b>Correction</b> appears only where the
+      refutation pass broke that direction &mdash;
+      <strong>where a Correction row exists, it, and not the Direction, is the card's conclusion.</strong>
+    </p>
+    <p>
+      <b>Touch sites</b> are what the fix necessarily changes; an expected-output file among them means regressions move
+      with it. <b>Risk</b> is what the fix could break, or why it is not being done now.
+    </p>
+    <p class="fine">
+      One thing stated plainly up front: this audit <strong>ran no build and no tests.</strong> So the sentence
+      &ldquo;this fix passes the regressions&rdquo; appears nowhere. What appears instead is &ldquo;this fix necessarily
+      changes this expected output&rdquo; &mdash; established by reading the files.
+    </p>
+  </div>
+
+<figure><div class="scroller"><svg viewBox="0 0 880 322" width="880" height="322" role="img" aria-label="Constant folding versus the execution contract"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" style="fill:var(--line-2)"/></marker></defs><text x="6" y="16" text-anchor="start" font-size="11" style="fill:var(--l3)" font-weight="600">Plan time &mdash; it folds</text><rect x="6" y="28" width="190" height="50" rx="4" style="fill:var(--surface-2);stroke:var(--l3)" stroke-width="1"/><text x="101.0" y="43.5" text-anchor="middle" font-size="10.5">planner.c:1079</text><text x="101.0" y="56.5" text-anchor="middle" font-size="10.5">preprocess_expression</text><text x="101.0" y="69.5" text-anchor="middle" font-size="10.5">(EXPRKIND_TARGET)</text><line x1="200" y1="53" x2="228" y2="53" style="stroke:var(--l3)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="232" y="28" width="190" height="50" rx="4" style="fill:var(--surface-2);stroke:var(--l3)" stroke-width="1"/><text x="327.0" y="43.5" text-anchor="middle" font-size="10.5">clauses.c</text><text x="327.0" y="56.5" text-anchor="middle" font-size="10.5">eval_const_expressions</text><text x="327.0" y="69.5" text-anchor="middle" font-size="10.5">no T_RPRNavExpr case</text><line x1="426" y1="53" x2="454" y2="53" style="stroke:var(--l3)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="458" y="28" width="190" height="50" rx="4" style="fill:var(--surface-2);stroke:var(--l3)" stroke-width="1"/><text x="553.0" y="50.0" text-anchor="middle" font-size="10.5">clauses.c:4173 default</text><text x="553.0" y="63.0" text-anchor="middle" font-size="10.5">&rarr; ece_generic_processing</text><line x1="652" y1="53" x2="680" y2="53" style="stroke:var(--l3)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="684" y="28" width="190" height="50" rx="4" style="fill:var(--surface-2);stroke:var(--l3)" stroke-width="1"/><text x="779.0" y="43.5" text-anchor="middle" font-size="10.5">nodeFuncs.c:3185</text><text x="779.0" y="56.5" text-anchor="middle" font-size="10.5">expression_tree_mutator</text><text x="779.0" y="69.5" text-anchor="middle" font-size="10.5">walks all three children</text><rect x="458" y="108" width="136" height="40" rx="4" style="fill:var(--surface-2);stroke:var(--brick)" stroke-width="1"/><text x="526.0" y="125.0" text-anchor="middle" font-size="9.5">arg</text><text x="526.0" y="138.0" text-anchor="middle" font-size="9.5">folded &mdash; the defect</text><rect x="600" y="108" width="136" height="40" rx="4" style="fill:var(--surface-2);stroke:var(--l2)" stroke-width="1"/><text x="668.0" y="125.0" text-anchor="middle" font-size="9.5">offset_arg</text><text x="668.0" y="138.0" text-anchor="middle" font-size="9.5">must be folded</text><rect x="738" y="108" width="136" height="40" rx="4" style="fill:var(--surface-2);stroke:var(--l2)" stroke-width="1"/><text x="806.0" y="125.0" text-anchor="middle" font-size="9.5">compound_offset_arg</text><text x="806.0" y="138.0" text-anchor="middle" font-size="9.5">must be folded</text><line x1="779" y1="82" x2="526.0" y2="104" style="stroke:var(--brick)" stroke-width="1.4" marker-end="url(#ah)"/><line x1="779" y1="82" x2="668.0" y2="104" style="stroke:var(--l3)" stroke-width="1.4" marker-end="url(#ah)"/><line x1="779" y1="82" x2="806.0" y2="104" style="stroke:var(--l3)" stroke-width="1.4" marker-end="url(#ah)"/><text x="6" y="178" text-anchor="start" font-size="11" style="fill:var(--l2)" font-weight="600">Run time &mdash; already contracted not to evaluate it</text><rect x="6" y="190" width="190" height="46" rx="4" style="fill:var(--surface-2);stroke:var(--l2)" stroke-width="1"/><text x="101.0" y="210.0" text-anchor="middle" font-size="10.5">execExpr.c:1222</text><text x="101.0" y="223.0" text-anchor="middle" font-size="10.5">EEOP_RPR_NAV_SET</text><line x1="200" y1="213" x2="228" y2="213" style="stroke:var(--l2)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="232" y="190" width="190" height="46" rx="4" style="fill:var(--surface-2);stroke:var(--l2)" stroke-width="1"/><text x="327.0" y="210.0" text-anchor="middle" font-size="10.5">no target row</text><text x="327.0" y="223.0" text-anchor="middle" font-size="10.5">resnull = true</text><line x1="426" y1="213" x2="454" y2="213" style="stroke:var(--l2)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="458" y="190" width="190" height="46" rx="4" style="fill:var(--surface-2);stroke:var(--l2)" stroke-width="1"/><text x="553.0" y="210.0" text-anchor="middle" font-size="10.5">execExprInterp.c:6176</text><text x="553.0" y="223.0" text-anchor="middle" font-size="10.5">EEOP_JUMP_IF_NULL</text><line x1="652" y1="213" x2="680" y2="213" style="stroke:var(--l2)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="684" y="190" width="190" height="46" rx="4" style="fill:var(--surface-2);stroke:var(--brick)" stroke-width="1"/><text x="779.0" y="210.0" text-anchor="middle" font-size="10.5">skips arg without</text><text x="779.0" y="223.0" text-anchor="middle" font-size="10.5">evaluating it</text><line x1="526" y1="150" x2="526" y2="186" style="stroke:var(--brick)" stroke-width="1.4" stroke-dasharray="3 3"/><line x1="526" y1="150" x2="779" y2="186" style="stroke:var(--brick)" stroke-width="1.4" stroke-dasharray="3 3"/><rect x="300" y="252" width="470" height="44" rx="4" style="fill:var(--brick-soft);stroke:var(--brick)" stroke-width="1"/><text x="535.0" y="271.0" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--brick)">Plan evaluates what execution is contracted to skip</text><text x="535.0" y="284.0" text-anchor="middle" font-size="10.5">PREV(v / 0) divides by zero at plan time with no row to navigate to</text><text x="6" y="310" text-anchor="start" font-size="10" style="fill:var(--muted)">recorded: expected/rpr_base.out:2122-2129 pins ERROR: division by zero</text></svg></div><figcaption><b>E1-1</b> &mdash; for one and the same expression, the planner folds and evaluates while execution is contracted to skip. The cause is that <code>clauses.c</code> has no <code>T_RPRNavExpr</code> case, so the generic mutator folds all three children &mdash; and because <b><code>offset_arg</code> and <code>compound_offset_arg</code> must keep folding</b>, the suppression target is the <code>arg</code> subtree alone: skip constant-folding, do not cut the walk.</figcaption></figure>
+<div class="mod" style="--lane:var(--l1)"><div class="modhead"><h2>Parser gates</h2><span class="path">parser/analyze.c &middot; parse_expr.c &middot; parse_agg.c</span><span class="cnt">3 open</span></div><p class="modnote">All three are <b>rejection gates drawn in the wrong place</b>. The first two are the same gate and cannot be separated; D1-3 is a gate handing back a diagnosis naming syntax <b>the user never wrote</b>.</p><div class="card"><div class="head"><span class="code">W2-1</span><span class="ttl">The GROUP BY gate reads only the spellings, so a query grouped by HAVING alone walks straight through</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill band">4002</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>analyze.c:1865</code> tests nothing but <code>(qry-&gt;groupClause || qry-&gt;groupingSets) &amp;&amp; qry-&gt;hasRPR</code>. <code>qry-&gt;havingQual</code> is already assigned at <code>analyze.c:1796</code> and <code>pstate-&gt;p_hasAggs</code> is settled by then, and <b>neither is read.</b> The correct predicate already exists <b>twenty-eight lines further down the same function</b>, at <code>analyze.c:1892</code> &mdash; <code>pstate-&gt;p_hasAggs || qry-&gt;groupClause || qry-&gt;groupingSets || qry-&gt;havingQual</code>. ISO/IEC 19075-5 6.4 defines the row pattern input table as the result of &ldquo;FROM, WHERE, GROUP BY, and HAVING&rdquo;, so the standard does not distinguish the spellings either.</div></div><div class="row fix"><div class="k">Direction</div><div class="v">Make the predicate at <code>analyze.c:1865</code> match the one at <code>:1892</code>. <code>qry-&gt;hasAggs</code> is not yet assigned at this point, so <code>pstate-&gt;p_hasAggs</code> is what must be read. The <code>errmsg</code> should drop the spelling name (&ldquo;with GROUP BY&rdquo;) and state the property instead. <b>But this widens nothing towards the standard &mdash; it is the opposite direction, a stopgap.</b> Satisfying ISO 6.4 means removing the gate, which is the W3/Z3 direction below. <b>Pick one of the two, not both.</b></div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/parser/analyze.c:1865</span><span>doc/src/sgml/ref/select.sgml:1224</span><span>src/test/regress/sql/rpr_base.sql:87</span><span>src/test/regress/expected/rpr_base.out:81</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>CREATE TABLE t(id int, v int);
+INSERT INTO t VALUES (1,10),(2,-5),(3,20);
+
+-- (1) HAVING only: no GROUP BY clause, so analyze.c:1865 is never reached
+SELECT count(*) OVER w FROM t HAVING count(*) &gt; 0
+WINDOW w AS (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+             PATTERN (A+) DEFINE A AS true);
+
+-- (2) the three spellings that ARE rejected today, for contrast
+SELECT count(*) OVER w FROM t GROUP BY id
+WINDOW w AS (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+             PATTERN (A+) DEFINE A AS true);
+-- ERROR:  row pattern recognition is not supported with GROUP BY</pre><p>The three controls (<code>GROUP BY</code> &middot; <code>ROLLUP</code> &middot; <code>GROUPING SETS</code>) are <b>recorded</b> &mdash; <code>expected/rpr_base.out:81-107</code> pins an <code>ERROR</code> for all three. Only the HAVING-alone shape in (1) is absent from the tree, so that half is derived.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">Widening the gate makes queries that pass today start failing. That is the point, but <b>without disposing of W3/Z3 in the same patch it also blocks shapes the standard allows.</b></div></div></div><div class="card"><div class="head"><span class="code">W3/Z3</span><span class="ttl">A DEFINE using the same expression as GROUP BY is mis-rejected as ungrouped &mdash; invisible today behind the blanket rejection</span><span class="pill wrong">WRONG &middot; wrong layer or mechanism</span><span class="pill masked">masked</span><span class="pill band">4002</span></div><div class="row"><div class="k">Evidence</div><div class="v">The root cause is in the tree. <code>parse_rpr.c:379</code> runs <code>pull_var_clause(expr, 0)</code>, pulling the bare Var <code>val</code> out of <code>val/10</code>, and <code>:386-401</code> <b>plants it as a resjunk TLE</b> when the targetlist holds no equal entry (the group expression's TLE is an <code>OpExpr</code>, so <code>equal()</code> fails). Meanwhile <code>parse_agg.c:1335</code> and <code>:1348</code> apply <code>substitute_grouped_columns</code> to <code>targetList</code> and <code>havingQual</code> only, never to <code>wc-&gt;defineClause</code>. The targetlist scan walks resjunk entries too, so <b>the planted bare Var is caught as ungrouped.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Move the mechanism from the junk TLE to <b>the grouping substitution</b>. (a) Add a <code>windowClause</code> walk to <code>parseCheckAggregates</code> so each <code>defineClause</code> gets the same substitution the targetlist does &mdash; this also removes Z3's <code>varnullingrels</code> mismatch. (b) Move the junk TLE propagation at <code>parse_rpr.c:379-401</code> to after substitution. (c) Only then remove the <code>analyze.c:1865</code> gate.</div></div><div class="row corr"><div class="k">Correction</div><div class="v">Keep (a), but drop <code>finalize_grouping_exprs</code> from it. <b>Discard (b)</b> &mdash; planting a junk TLE is itself a planner aid pushed into the parse tree, so the layer is wrong. Instead <b>delete the planting at <code>parse_rpr.c:373-403</code> and carry the <code>defineClause</code> Vars in <code>make_window_input_target()</code></b>, alongside the PARTITION BY / ORDER BY columns. Then (a) alone makes W3 disappear, because no bare Var exists at parse time at all &mdash; and as a bonus the resjunk early <code>continue</code> at <code>allpaths.c:4920</code> stops quietly protecting DEFINE columns, so <b>4004's claim that the guard is the only protection finally becomes true</b> (which ties this to W6-1's disposal unit). Defer (c) until it is confirmed that <code>WindowAgg</code> really does sit above the Agg output.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/parser/parse_agg.c:1335</span><span>src/backend/parser/parse_agg.c:1348</span><span>src/backend/parser/parse_rpr.c:373-403</span><span>src/backend/optimizer/plan/planner.c (make_window_input_target)</span><span>src/backend/parser/analyze.c:1865</span><span>doc/src/sgml/ref/select.sgml:1223-1227</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>CREATE TABLE rpr_gb (id int, val int);
+INSERT INTO rpr_gb VALUES (1,10),(2,25);
+
+-- control: a plain window over the very same group expression is accepted
+SELECT val/10 AS bucket, count(*) OVER (ORDER BY val/10) AS cnt
+FROM rpr_gb GROUP BY val/10;
+
+-- W3: identical shape, but with PATTERN/DEFINE.  Today analyze.c:1865
+-- rejects it first, so the mis-rejection underneath is never seen.
+SELECT val/10 AS bucket, count(*) OVER w AS cnt
+FROM rpr_gb GROUP BY val/10
+WINDOW w AS (ORDER BY val/10
+             ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+             PATTERN (A+) DEFINE A AS val/10 &gt; 0);
+-- today:  ERROR: row pattern recognition is not supported with GROUP BY
+-- after widening the gate, without (a):
+--         ERROR: column &quot;rpr_gb.val&quot; must appear in the GROUP BY clause</pre><p>Because it is masked, <b>neither behaviour is observable today.</b> The gate has to come off before the second error appears &mdash; that is what makes this item &ldquo;masked&rdquo;, and what makes it inseparable from W2-1.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v"><b>This is the trap.</b> Fixing W2-1 alone widens the gate, and this standard-legal shape starts failing with <code>must appear in the GROUP BY clause</code> &mdash; that is, <b>W2-1 on its own introduces a regression.</b></div></div></div><div class="card"><div class="head"><span class="code">D1-3</span><span class="ttl">A column typo in a three- or four-part name inside DEFINE is diagnosed as a whole-row reference</span><span class="pill wrong">WRONG &middot; wrong layer or mechanism</span><span class="pill band">4005</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>parse_expr.c:2762-2767</code> throws as soon as <code>transformWholeRowRef</code> is entered with <code>EXPR_KIND_RPR_DEFINE</code>. But <b>that function is not called only where the user wrote a whole-row reference</b> &mdash; <code>parse_expr.c:817</code> (three-part) and <code>:876</code> (four-part) call it first when <code>scanNSItemForColumn</code> returns NULL, in order to retry as a function call over a composite. <b>A typo takes exactly that path.</b> So inside DEFINE the query loses the <code>Perhaps you meant</code> hint that the same typo gets everywhere else.</div></div><div class="row fix"><div class="k">Direction</div><div class="v">Do not narrow the whole-row gate. Instead <b>raise the existing three-part prohibition to run before resolution.</b> Extend the pre-check at <code>parse_expr.c:651</code> to handle three- and four-part names: resolve <code>nspname</code>/<code>relname</code> through <code>refnameNamespaceItem</code> and, when that relation is in FROM, throw the <code>qualified expression ... is not allowed in DEFINE clause</code> message from <code>:966</code> right there. Typo and correct spelling then get the same error, and a relation that is genuinely absent still falls through to <code>errorMissingRTE</code>. After the move, the only path reaching <code>transformWholeRowRef</code> from DEFINE is <b>the one-part bare relation name.</b></div></div><div class="row corr"><div class="k">Correction</div><div class="v">Keep the direction, add three things. (a) Put <code>parse_target.c:236</code> in the touch sites and name <code>rpr.out:1379-1388</code> (<code>ROW(pg_temp.stock.*)</code>) alongside <code>:1345-1357</code> as expected output that moves &mdash; <code>parse_target.c:236-248</code> deliberately skips <code>ExpandColumnRefStar</code> for DEFINE. The stale comment at <code>rpr.sql:737-740</code> belongs in the same block. (b) Pin the new check to the current level with <code>refnameNamespaceItem(pstate, nspname, relname, location, NULL)</code>, and put the catalog test ahead of the four-part case, so the outer-query diagnostics at <code>rpr.out:1298/1313</code> still stand. (c) A four-part typo needs a catalog name matching <code>current_database()</code>, so <b>pin only the three-part form</b> in the regression.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/parser/parse_expr.c:651</span><span>src/backend/parser/parse_expr.c:817</span><span>src/backend/parser/parse_expr.c:876</span><span>src/backend/parser/parse_expr.c:964-970</span><span>src/backend/parser/parse_target.c:236</span><span>src/test/regress/expected/rpr.out:1345-1357</span><span>src/test/regress/expected/rpr.out:1379-1388</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>CREATE TABLE t(id int, v int);
+INSERT INTO t VALUES (1,10),(2,-5),(3,20);
+
+-- the typo is &quot;vv&quot;; the column is &quot;v&quot;
+SELECT count(*) OVER w FROM t
+WINDOW w AS (ORDER BY id ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+             PATTERN (A) DEFINE A AS public.t.vv &gt; 0);
+-- today: ERROR:  whole-row reference is not allowed in DEFINE clause
+--        HINT:   A DEFINE condition may reference individual columns ...
+
+-- the same typo outside DEFINE still gets the useful diagnosis
+SELECT public.t.vv FROM t;
+-- ERROR:  column t.vv does not exist
+-- HINT:   Perhaps you meant to reference the column &quot;t.v&quot;.</pre><p>Constructed by reading the code. An adjacent recording exists: <code>expected/rpr.out:1345-1357</code> pins the <code>qualified expression</code> rejection for a correctly spelled three-part name, so the typo diverging to a <b>different</b> error shows up as a contrast.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">A badly placed pre-check changes the outer-query diagnostics at <code>rpr.out:1298/1313</code>. Pinning <code>sublevels_up</code> to NULL is the defence.</div></div></div></div>
+<div class="mod" style="--lane:var(--l3)"><div class="modhead"><h2>Planner &middot; constant folding</h2><span class="path">optimizer/util/clauses.c</span><span class="cnt">1 open</span></div><p class="modnote">The <b>only behavioural defect</b> in the list, and the only item not entangled with the 4XXX band.</p><div class="card"><div class="head"><span class="code">E1-1</span><span class="ttl">A navigation's argument is folded at plan time, putting the current row's value where the target row's belongs</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill high">high</span><span class="pill band">new 1</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>eval_const_expressions_mutator</code> in <code>clauses.c</code> has <b>no <code>T_RPRNavExpr</code> case at all</b> (zero occurrences of the string in the whole file). So it falls through <code>:4173</code>'s default into <code>ece_generic_processing</code>, and the generic mutator at <code>nodeFuncs.c:3185-3195</code> folds <code>arg</code>, <code>offset_arg</code> and <code>compound_offset_arg</code> <b>alike.</b> The execution contract says the opposite &mdash; <code>EEOP_RPR_NAV_SET</code> at <code>execExpr.c:1222-1240</code> signals a missing target row through <code>resnull</code> and <code>EEOP_JUMP_IF_NULL</code> <b>skips evaluating the argument entirely.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Build suppression of <b>evaluation</b> over the argument subtree, inside <code>clauses.c</code> alone. Add a flag to <code>eval_const_expressions_context</code> and introduce <code>case T_RPRNavExpr</code>: fold <code>offset_arg</code> and <code>compound_offset_arg</code> with the flag off (<code>nodeWindowAgg.c:4170-4177</code> decides offset fixedness by whether a <code>Const</code> is there, so <b>those two must keep folding</b>), and descend into <code>arg</code> with it on. <b>Skip constant-folding, do not cut the walk</b> &mdash; cutting it means <code>expand_function_arguments</code> never runs, a <code>NamedArgExpr</code> survives into the plan, and the executor dies with <code>unrecognized node type</code>. Blocking the walk in <code>nodeFuncs.c</code> is <b>definitively wrong</b>: <code>setrefs.c:2617-2630</code> renumbers Vars through the same walk.</div></div><div class="row corr"><div class="k">Correction</div><div class="v">The flag mechanism stands. What is missing is <b>the interaction with the volatility check</b> &mdash; <code>planner.c:1090</code> runs <code>contain_volatile_functions()</code> over the <em>folded</em> <code>defineClause</code>. Suppress evaluation inside <code>arg</code> and <b>volatility that folds away today survives and is newly rejected.</b> Concretely, <code>DEFINE A AS PREV(CASE WHEN 1=2 THEN random()::int ELSE v END) &gt; 0</code> keeps its dead arm and flips from accepted to <code>DEFINE clause cannot contain volatile functions</code>. Choose explicitly: <b>(i)</b> run <code>planner.c:1090</code> over a fully folded copy to preserve today's accept/reject boundary, or <b>(ii)</b> take the tightening and pin new expected output for that shape. Either way <code>planner.c:1090</code> is a touch site. Also, the comment at <code>sql:1510-1516</code> saying &ldquo;v folds to 10&rdquo; becomes false &mdash; that substitution is pull-up, not folding.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/optimizer/util/clauses.c:67 (context)</span><span>src/backend/optimizer/util/clauses.c:4173 (new case)</span><span>src/backend/optimizer/util/clauses.c:2703 ece_evaluate_expr</span><span>src/backend/optimizer/util/clauses.c:3740 evaluate_expr</span><span>src/backend/optimizer/util/clauses.c:4565 evaluate_function</span><span>src/backend/optimizer/plan/planner.c:1090</span><span>src/test/regress/sql/rpr_base.sql:1510-1524</span><span>src/test/regress/expected/rpr_base.out:2110-2129</span><span>doc/src/sgml/advanced.sgml</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="recorded">Reproduction &middot; recorded</span><span class="exp">a regression in the tree pins this in expected output</span></div><pre>WITH t(id, v) AS (VALUES (1, 10))
+SELECT id, count(*) OVER w AS cnt
+FROM t
+WINDOW w AS (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+             PATTERN (A) DEFINE A AS PREV(v / 0) &gt; 0);
+-- today:  ERROR:  division by zero
+-- wanted: 1 | 0     (PREV has no row to navigate to, so v/0 is never evaluated)
+
+-- the contrast is in the same file: same shape, no division
+WITH t(id, v) AS (VALUES (1, 10))
+SELECT id, count(*) OVER w AS cnt
+FROM t
+WINDOW w AS (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+             PATTERN (A) DEFINE A AS PREV(v IS NULL));
+-- 1 | 0</pre><p><b>Recorded.</b> <code>sql/rpr_base.sql:1518-1524</code> and <code>expected/rpr_base.out:2122-2129</code> pin <code>ERROR: division by zero</code>, and the control just above at <code>:2110-2121</code> returns <code>1 | 0</code> &mdash; <b>the contrast proving the error comes from folding and not from navigation semantics sits in the same file.</b> After the fix the expected output is <code>1 | 0</code>.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v"><b>There is no upstream precedent for this mechanism.</b> <code>src/test/regress/sql/case.sql:69-71</code> explicitly declares that folding of reachable subexpressions is <em>not</em> suppressed. A reviewer may well say navigation is the same class and the XXX should simply be documented away. The counter-argument is <b>the patch's own contract</b> &mdash; the skip-without-evaluating jump at <code>execExpr.c:1222-1240</code> plus the column-reference requirement at <code>parse_rpr.c:568,594</code>. The commit message has to meet that contrast head on.</div></div></div></div>
+<div class="mod" style="--lane:var(--l4)"><div class="modhead"><h2>Flattening gates</h2><span class="path">optimizer/prep/prepjointree.c &middot; optimizer/plan/subselect.c</span><span class="cnt">2 open</span></div><p class="modnote">One guard <b>gives up an optimization wholesale to preserve a single diagnostic</b>. The regression that would justify removing it does not exist yet.</p><div class="card"><div class="head"><span class="code">W4-1</span><span class="ttl">One unreferenced RPR window closes both flattening gates, and all it buys is a single error message</span><span class="pill under">UNDERSPECIFIED &middot; no mechanism given</span><span class="pill high">high</span><span class="pill band">4001</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>hasRPR</code> still sits at the end of the bail-out OR chains at <code>prepjointree.c:1996</code> and <code>subselect.c:1818</code>. <b>Both chains test <code>hasWindowFuncs</code> first</b> (<code>:1985</code> / <code>:1812</code>), so the only case where the <code>hasRPR</code> term changes the outcome is <code>hasWindowFuncs==false &amp;&amp; hasRPR==true</code> &mdash; <b>an RPR window no window function references.</b> And in that shape the window is dropped anyway, so the DEFINE is never evaluated: <b>the guard preserves a diagnostic, not a result.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Narrow the check to live windows and remove the gate &mdash; lift <code>contain_volatile_functions()</code> out of the preprocessing loop at <code>planner.c:1085-1093</code>, run it just after <code>select_active_windows()</code>, then delete the <code>hasRPR</code> term at both gates.</div></div><div class="row corr"><div class="k">Correction</div><div class="v"><b>Go smaller.</b> Delete <b>only the two <code>hasRPR</code> terms</b> at <code>prepjointree.c:1996</code> and <code>subselect.c:1818</code>, and <b>leave the check at <code>planner.c:1083-1093</code> exactly where it is</b> &mdash; a flattened subquery never reaches the preprocessing loop, so no bypass appears (<code>pull_up_subqueries()</code> is <code>planner.c:918</code>, the loop is <code>:1070</code>). Expected-output churn then shrinks to <b><code>rpr_base.out:2430</code> alone</b>, and the diagnostics at <code>:2437</code> &middot; <code>:2487</code> &middot; <code>:2508</code> and <code>rpr.out:1220</code> &middot; <code>:1266</code> are <b>preserved</b>. Split &ldquo;narrow the check to active windows&rdquo; off as a separate diagnostics-policy change &mdash; the original direction <b>bundled two unnecessary steps and removed five unrelated diagnostics as their price.</b></div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/optimizer/prep/prepjointree.c:1996</span><span>src/backend/optimizer/plan/subselect.c:1818</span><span>src/test/regress/expected/rpr_base.out:2430</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>CREATE TABLE big(id int primary key, k int, v int);
+INSERT INTO big SELECT g, g%100, g%7 FROM generate_series(1,200000) g;
+ANALYZE big;
+
+-- EXISTS gate: an RPR window nothing references blocks the semijoin
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF)
+SELECT count(*) FROM big b1 WHERE EXISTS (
+  SELECT 1 FROM big b2 WHERE b2.id = b1.id
+  WINDOW w AS (ORDER BY b2.id
+               ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+               PATTERN (A+) DEFINE A AS b2.v &gt; 0));
+
+-- control: identical, without PATTERN/DEFINE -&gt; flattens to a semijoin</pre><p>Constructed by reading the code; not executed. The figures (<code>7.8ms &rarr; 124.8ms</code>) are a <b>measurement taken at the 08-15 revision</b> and have not been re-taken since.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v"><b>There are currently zero RPR+EXISTS regressions</b> to record why the term was removed (see Q2-9). Delete the term without one and the next person restores it.</div></div></div><div class="card"><div class="head"><span class="code">Q2-9</span><span class="ttl">The RPR gate in simplify_EXISTS_query() has no discriminating test at all</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill high">high</span><span class="pill band">4001</span></div><div class="row"><div class="k">Evidence</div><div class="v">The gate is live at <code>subselect.c:1818</code>, yet across all five RPR suites the string <code>EXISTS</code> occurs exactly once &mdash; <code>sql/rpr_base.sql:2981</code>, <code>DROP TABLE IF EXISTS rpr_err;</code> (<code>grep -rniE 'exists' src/test/regress/sql/rpr*.sql</code>). The only test 4001 added, at <code>sql/rpr_base.sql:1687-1694</code>, is a <code>WHERE false</code> case that <b>exercises the pull-up gate only.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">(A) Diagnostic discrimination &mdash; add a control and an RPR case after the <code>WHERE false</code> pair; removing the single term at <code>subselect.c:1818</code> makes the <code>ERROR</code> disappear, so the pair isolates the EXISTS gate. (B) Plan-shape discrimination &mdash; print EXPLAIN for the same two queries with a non-volatile DEFINE and pin control-semijoin against RPR-SubPlan.</div></div><div class="row corr"><div class="k">Correction</div><div class="v"><b>Promote (B) to the primary discriminator.</b> (A) reaches the gate through the volatility check at <code>planner.c:1090</code>, so it moves with whatever W4-1 decides &mdash; only (B) bites the gate directly. Keep (A) but note that dependency in a comment. The insertion point also needs correcting: after <code>sql:1733</code> (expected output after <code>out:2464</code>), and <b>necessarily before the <code>DROP SCHEMA</code> at <code>sql:1920</code>.</b></div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/test/regress/sql/rpr_base.sql:1733</span><span>src/test/regress/expected/rpr_base.out:2464</span><span>src/test/regress/sql/rpr_explain.sql (via rpr_explain_filter)</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>-- the gap itself is an observed fact of the tree:
+--   grep -rniE &#x27;exists&#x27; src/test/regress/sql/rpr*.sql
+--   -&gt; src/test/regress/sql/rpr_base.sql:2981: DROP TABLE IF EXISTS rpr_err;
+--      (that is the only hit)
+
+-- (B) the pair that actually discriminates subselect.c:1818
+EXPLAIN (COSTS OFF)
+SELECT count(*) FROM nt n1 WHERE EXISTS (
+  SELECT 1 FROM nt n2 WHERE n2.id = n1.id
+  WINDOW w AS (ORDER BY n2.id
+               ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+               PATTERN (A+) DEFINE A AS n2.val &gt; 0));
+-- with the gate:    SubPlan
+-- without the gate: Semi Join</pre><p>The gap itself is an <b>observed fact</b> (the grep above). The test body is derived &mdash; <code>nt</code> already exists at <code>sql/rpr_base.sql:1642</code> as <code>(g text, id int, val int)</code> with five rows.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">If W4-1 is disposed of by deleting the term, this test must be written <b>for the shape after the gate is gone.</b> Get the order wrong and it is stale immediately.</div></div></div></div>
+<figure><div class="scroller"><svg viewBox="0 0 880 286" width="880" height="286" role="img" aria-label="What the hasRPR term at the two flattening gates actually catches"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" style="fill:var(--line-2)"/></marker></defs><text x="6" y="16" text-anchor="start" font-size="11" style="fill:var(--l4)" font-weight="600">Two gates &mdash; the hasRPR term changes the outcome in exactly one shape</text><rect x="6" y="28" width="214" height="62" rx="4" style="fill:var(--surface-2);stroke:var(--l4)" stroke-width="1"/><text x="113.0" y="56.0" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--l4)">is_simple_subquery()</text><text x="113.0" y="69.0" text-anchor="middle" font-size="10.5">bail-out OR chain</text><line x1="224" y1="59" x2="254" y2="59" style="stroke:var(--l4)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="258" y="28" width="214" height="62" rx="4" style="fill:var(--surface-2);stroke:var(--l6)" stroke-width="1"/><text x="365.0" y="49.5" text-anchor="middle" font-size="10">hasWindowFuncs</text><text x="365.0" y="62.5" text-anchor="middle" font-size="10">prepjointree.c:1985</text><text x="365.0" y="75.5" text-anchor="middle" font-size="10">&rarr; already bails here</text><line x1="476" y1="59" x2="506" y2="59" style="stroke:var(--l4)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="510" y="28" width="214" height="62" rx="4" style="fill:var(--brick-soft);stroke:var(--brick)" stroke-width="1"/><text x="617.0" y="49.5" text-anchor="middle" font-size="10">hasRPR</text><text x="617.0" y="62.5" text-anchor="middle" font-size="10">prepjointree.c:1996</text><text x="617.0" y="75.5" text-anchor="middle" font-size="10">&rarr; the term 4001 added</text><rect x="6" y="116" width="214" height="62" rx="4" style="fill:var(--surface-2);stroke:var(--l4)" stroke-width="1"/><text x="113.0" y="144.0" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--l4)">simplify_EXISTS_query()</text><text x="113.0" y="157.0" text-anchor="middle" font-size="10.5">bail-out OR chain</text><line x1="224" y1="147" x2="254" y2="147" style="stroke:var(--l4)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="258" y="116" width="214" height="62" rx="4" style="fill:var(--surface-2);stroke:var(--l6)" stroke-width="1"/><text x="365.0" y="137.5" text-anchor="middle" font-size="10">hasWindowFuncs</text><text x="365.0" y="150.5" text-anchor="middle" font-size="10">subselect.c:1812</text><text x="365.0" y="163.5" text-anchor="middle" font-size="10">&rarr; already bails here</text><line x1="476" y1="147" x2="506" y2="147" style="stroke:var(--l4)" stroke-width="1.4" marker-end="url(#ah)"/><rect x="510" y="116" width="214" height="62" rx="4" style="fill:var(--brick-soft);stroke:var(--brick)" stroke-width="1"/><text x="617.0" y="137.5" text-anchor="middle" font-size="10">hasRPR</text><text x="617.0" y="150.5" text-anchor="middle" font-size="10">subselect.c:1818</text><text x="617.0" y="163.5" text-anchor="middle" font-size="10">&rarr; the term 4001 added</text><rect x="742" y="28" width="132" height="150" rx="4" style="fill:var(--surface-2);stroke:var(--brick)" stroke-width="1"/><text x="808.0" y="69.0" text-anchor="middle" font-size="10">an RPR window</text><text x="808.0" y="84.0" text-anchor="middle" font-size="10">no window function</text><text x="808.0" y="99.0" text-anchor="middle" font-size="10">references</text><text x="808.0" y="114.0" text-anchor="middle" font-size="10"></text><text x="808.0" y="129.0" text-anchor="middle" font-size="10">in that shape the</text><text x="808.0" y="144.0" text-anchor="middle" font-size="10">window is dropped</text><line x1="728" y1="59" x2="738" y2="90" style="stroke:var(--brick)" stroke-width="1.4" marker-end="url(#ah)"/><line x1="728" y1="147" x2="738" y2="118" style="stroke:var(--brick)" stroke-width="1.4" marker-end="url(#ah)"/><text x="6" y="206" text-anchor="start" font-size="11" style="fill:var(--ink-2)" font-weight="600">So what the guard actually preserves</text><rect x="6" y="216" width="868" height="30" rx="4" style="fill:var(--surface-2);stroke:var(--amber)" stroke-width="1"/><text x="440.0" y="234.5" text-anchor="middle" font-size="11">not a result &mdash; one diagnostic: DEFINE clause cannot contain volatile functions</text><rect x="6" y="252" width="868" height="28" rx="4" style="fill:var(--brick-soft);stroke:var(--brick)" stroke-width="1"/><text x="440.0" y="269.5" text-anchor="middle" font-size="10.5">Cost: on 200k rows EXISTS falls to a correlated SubPlan (7.8ms &rarr; 124.8ms, 16x) &mdash; measured 08-15</text></svg></div><figcaption><b>W4-1</b> &mdash; both gates already bail at <code>hasWindowFuncs</code>, so the one case where the <code>hasRPR</code> term changes the outcome is <b>an RPR window no window function references</b>. In that shape the window is dropped and the DEFINE is never evaluated, so what the guard really preserves is not a result but a single diagnostic.</figcaption></figure>
+<div class="mod" style="--lane:var(--l5)"><div class="modhead"><h2>allpaths.c</h2><span class="path">optimizer/path/allpaths.c</span><span class="cnt">5 open</span></div><p class="modnote"><b>Five in one file.</b> W6-1 and Q2-6 are a fix and the test that would pin it, so they are one patch; W5 belongs to the review-line base, so its owner is different.</p><div class="card"><div class="head"><span class="code">W6-1</span><span class="ttl">4003's active-window gate and 4004's WindowFunc removal undercut each other's premise inside one loop</span><span class="pill under">UNDERSPECIFIED &middot; no mechanism given</span><span class="pill band">4003 &middot; 4004</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>allpaths.c:4898-4900</code> computes <code>wflists</code> once from the original targetlist, <b>before</b> entering the substitution loop. The DEFINE-column guard at <code>:4960-4962</code> then decides whether a window is active <b>from that snapshot</b>. But the substitution 4004 introduced nulls out WindowFunc TLEs in the same loop &mdash; <b><code>wflists</code> does not reflect that, and the loop never refreshes it.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Drop the <code>hasRPR</code> precondition at <code>:4898</code> and compute <code>wflists</code> <b>lazily</b>, the first time the loop meets <code>wc-&gt;defineClause != NIL</code>. The guard's premise becomes a local fact rather than the remote invariant <code>Query.hasRPR</code>, and the failure direction flips to retention, which is the safe side.</div></div><div class="row corr"><div class="k">Correction</div><div class="v"><b>Split into two passes rather than going lazy.</b> A WindowFunc TLE is never what the DEFINE guard protects, so no ordering dependency arises. <b>Pass A</b> &mdash; walk the targetlist deciding and substituting WindowFunc TLEs only, then compute <code>find_window_functions()</code> over the <b>substituted</b> targetlist; that active set is exactly what <code>select_active_windows</code> will settle on. <b>Pass B</b> &mdash; walk the remaining TLEs, feeding the guard that precise <code>wflists</code>. <b>No ordering dependency and no over-retention remain.</b> The lazy variant has to argue &ldquo;the snapshot is a superset so we only over-retain&rdquo;; two passes need no such concession.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/optimizer/path/allpaths.c:4890-4900</span><span>src/backend/optimizer/path/allpaths.c:4960-4962</span><span>src/test/regress/sql/rpr_base.sql:163</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="recorded">Reproduction &middot; recorded</span><span class="exp">a regression in the tree pins this in expected output</span></div><pre>EXPLAIN (VERBOSE, COSTS OFF, BUFFERS OFF)
+SELECT cnt FROM (
+    SELECT count(*) OVER w1 AS cnt, price
+    FROM stock_price
+    WINDOW w1 AS (ORDER BY dt),
+           w2 AS (ORDER BY dt
+                  ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+                  PATTERN (A+) DEFINE A AS price &gt; 100)
+) t;</pre><p><b>Recorded</b> &mdash; this shape is at <code>sql/rpr_base.sql:163</code> and its expected output pins the plan. But this regression <b>does not walk the path where the snapshot goes stale</b> &mdash; that shape is the one Q2-6 removed.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">The current failure direction is <b>under-retention</b>, the dangerous one. Without Q2-6's test this decision stays unprotected.</div></div></div><div class="card"><div class="head"><span class="code">Q2-6</span><span class="ttl">The shape overlapping a non-junk DEFINE column with a fully unreferenced window vanished at 4004 &mdash; and it is what exposes the real defect</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill band">4004</span></div><div class="row"><div class="k">Evidence</div><div class="v">Applied 31 (4004) changed the A5 test in <code>sql/rpr_integration.sql</code> from <code>) t;</code> to <code>) t WHERE c &gt; 0;</code> (lines 347 &middot; 355 today). <b>That one change made the window &ldquo;referenced&rdquo; and removed the overlap.</b> In the pre-image <code>val</code> was a non-junk subquery output read only by the DEFINE, and nothing read <code>count(*) OVER w</code> either &mdash; precisely where W6-1's snapshot goes stale.</div></div><div class="row fix"><div class="k">Direction</div><div class="v">Bundle code and test in one patch: alongside W6-1's two-pass rewrite, restore the deleted overlap shape so expected output pins that <code>allpaths.c:4960-4962</code> now sees post-substitution state.</div></div><div class="row corr"><div class="k">Correction</div><div class="v">Four corrections. (i) Ground the argument in <b>&ldquo;<code>wflists</code> is built once at <code>:4899</code> and never refreshed by the loop&rdquo;</b>, not in &ldquo;ordering&rdquo;. (ii) Define pass A's decision as &ldquo;does this TLE become null&rdquo; and replicate every skip condition of the loop (<code>resjunk</code> &middot; <code>ressortgroupref</code> &middot; <code>attrs_used</code> &middot; <code>hasTargetSRFs</code> &middot; volatile), counting surviving window-function TLEs per winref &mdash; otherwise <b>a resjunk window function from a subquery ORDER BY keeping the window alive</b> is missed. (iii) Add a &ldquo;dead window + LEFT JOIN where the DEFINE Var is the last reference&rdquo; case so join removal firing is covered too.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/test/regress/sql/rpr_integration.sql:347</span><span>src/test/regress/sql/rpr_integration.sql:355</span><span>src/backend/optimizer/path/allpaths.c:4898-4900</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>-- rpr_integ(id int, val int), 10 rows, created at rpr_integration.sql:43
+-- the shape 4004 removed: val is a non-junk output read only by DEFINE,
+-- and nothing reads count(*) OVER w either
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT count(*) FROM (
+    SELECT val, count(*) OVER w
+    FROM rpr_integ
+    WINDOW w AS (ORDER BY id
+                 ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+                 PATTERN (A+) DEFINE A AS val &gt; PREV(val))
+) t;</pre><p>Recovered the deleted pre-image with <code>git show</code> and reconstructed it. Not executed.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">Restoring the test alone <b>may fail against current code</b> &mdash; which is the point, and why it has to ride with W6-1.</div></div></div><div class="card"><div class="head"><span class="code">Q2-5</span><span class="ttl">No regression in the tree observes a plan-time whole-row Var (varattno 0)</span><span class="pill wrong">WRONG &middot; wrong layer or mechanism</span><span class="pill band">4005</span></div><div class="row"><div class="k">Evidence</div><div class="v">Applied 32 (4005) deleted A5's whole-row block outright &mdash; <code>rpr_integration.out</code> &minus;36, <code>rpr_integration.sql</code> &minus;17. What went with it was <code>Output: NULL::integer, count(*) OVER w, rpr_integ.id, rpr_integ.*</code>, <b>an EXPLAIN VERBOSE plan carrying varattno 0</b>. At HEAD <code>grep -rn '\.\*' expected/rpr*.out | grep -i 'output:'</code> returns <b>nothing</b>, while the path is still live: <code>prepjointree.c:2601-2603</code> substitutes the <code>defineClause</code> and the guard at <code>allpaths.c:4956-4962</code> compares varattno as-is, <b>so 0 passes through.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Put back a query whose plan retains a whole-row Var, pinning how the attno comparison at <code>allpaths.c:4956</code> treats 0.</div></div><div class="row corr"><div class="k">Correction</div><div class="v"><b>The first replacement test does not exercise that contract.</b> <code>remove_unused_subquery_outputs()</code> is called only for subquery RTEs that <b>could not be flattened</b>. In the proposed query the RPR window is at the top level and the function never runs; in the <code>OFFSET 0</code> control the subquery survives but contains no window, so <code>wflists</code> is NULL and the guard dies on its first conjunct &mdash; <b>neither query reaches <code>:4956</code>.</b> What has to be restored is the deleted original's shape: <b>the RPR window must sit inside a subquery that cannot be flattened.</b></div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/test/regress/sql/rpr_integration.sql (A5 block)</span><span>src/test/regress/expected/rpr_integration.out</span><span>src/backend/optimizer/path/allpaths.c:4956-4962</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>-- restore the shape 4005 deleted: the RPR window must sit inside a
+-- subquery that cannot be flattened, so remove_unused_subquery_outputs()
+-- actually runs and allpaths.c:4956 sees varattno 0.
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT sum(c) FROM (
+    SELECT val, count(*) OVER w AS c
+    FROM rpr_integ
+    WINDOW w AS (ORDER BY id
+                 ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+                 PATTERN (A+) DEFINE B AS rpr_integ IS NOT NULL)
+    OFFSET 0
+) t;
+-- the plan must show  Output: ... rpr_integ.*  (varattno 0 survives)</pre><p>Confirmed the deleted original (<code>DEFINE B AS rpr_integ IS NOT NULL</code>) with <code>git show</code> and rebuilt it. Not executed.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">Whether flattening happens is a planner decision, so without a pin such as <code>OFFSET 0</code> <b>the plan drifts between revisions.</b></div></div></div><div class="card"><div class="head"><span class="code">W5</span><span class="ttl">The blanket run-condition block also stops frame-independent window functions, so rn &lt;= N matches the whole partition</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill deferred">deferred</span><span class="pill band">deferred</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>find_window_run_conditions()</code> at <code>allpaths.c:2470-2479</code> bails unconditionally with <code>if (wclause-&gt;defineClause != NIL) return false;</code> <b>before even reaching</b> the prosupport call at <code>:2481-2487</code>. That block belongs to the review-line base, not this series &mdash; the same code is at the same place in <code>RPR-patch</code>.</div></div><div class="row fix"><div class="k">Direction</div><div class="v">Push the decision down to the support function, but make it <b>opt-in</b> &mdash; add a <code>frame_independent</code> output field to <code>SupportRequestWFuncMonotonic</code> and move the blanket bail after the support call, as <code>defineClause != NIL &amp;&amp; !res-&gt;frame_independent</code>. Older or third-party support functions that never set the field keep today's conservative behaviour.</div></div><div class="row corr"><div class="k">Correction</div><div class="v">Correct where the bail moves to &mdash; it must go <b>after the <code>res == NULL</code> guard at <code>allpaths.c:2494</code></b>. Placed before it, the code dereferences <code>res</code> for functions that have no support function at all. The regression must pin more than EXPLAIN: it has to check that <b>the rows returned under an <code>rn &lt;= N</code> filter match the first N rows of the unfiltered query</b> &mdash; that early stop does not change the match results of rows already emitted is the real contract here.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/optimizer/path/allpaths.c:2470-2494</span><span>src/include/nodes/supportnodes.h:345-355</span><span>src/backend/utils/adt/windowfuncs.c</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>-- recorded baseline pair: sql/rpr_integration.sql:99 and :109
+-- derived: the RPR counterpart that cannot stop early today
+EXPLAIN (COSTS OFF)
+SELECT * FROM (
+    SELECT row_number() OVER w AS rn
+    FROM rpr_integ
+    WINDOW w AS (ORDER BY id
+                 ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+                 PATTERN (A+) DEFINE A AS val &gt; 0)
+) t WHERE rn &lt;= 3;
+-- no Run Condition today; the NFA matches the whole partition</pre><p>The non-RPR control is <b>recorded</b> &mdash; <code>sql/rpr_integration.sql:99</code> &middot; <code>:109</code>. Only the RPR counterpart is derived.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v"><b>Base-owned code</b>, so outside this series' disposal. Changing a support-node struct is an extension API change and needs upstream agreement first.</div></div></div><div class="card"><div class="head"><span class="code">W8</span><span class="ttl">Retaining DEFINE columns re-runs pull_var_clause once per removal candidate</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill deferred">deferred</span><span class="pill band">deferred</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>allpaths.c:4907</code> (tlist loop) &rarr; <code>:4958</code> (windowClause loop) &rarr; <code>:4969</code>, <code>pull_var_clause((Node *) wc-&gt;defineClause, 0)</code>. <b>The call sits in the innermost position</b>, so for every removal candidate it re-walks every active RPR window's whole DEFINE, builds a fresh Var list and throws it away at <code>:4987</code>.</div></div><div class="row fix"><div class="k">Direction</div><div class="v">Add a precomputation step before the tlist loop, walking <code>windowClause</code> <b>once</b> and collecting <code>(varno, varattno)</code> into <code>Bitmapset **define_attrs</code>.</div></div><div class="row corr"><div class="k">Correction</div><div class="v">Three corrections. (1) <b>Assign the return value</b> of <code>bms_add_member</code>. (2) Do not carry the <code>varlevelsup</code> condition into the new code &mdash; <code>var.c:680</code> already excludes it, so replace it with a one-line comment saying the test was dead. (3) <b>Reverse the order: close Q2-6 (<code>wflists</code> staleness) first</b> and layer the precomputation on top, so dead windows' DEFINEs are not precomputed. And note that <b>with the worst case measured at +0.14 ms this is hard to justify as a patch of its own</b> &mdash; it is pre-commit tidying.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/optimizer/path/allpaths.c:4907</span><span>src/backend/optimizer/path/allpaths.c:4958-4987</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>CREATE TABLE rpr_w8 (id int, c1 int, c2 int, c3 int, c4 int, c5 int);
+
+-- every ci is a non-junk subquery output the outer query never reads,
+-- and the DEFINE mentions all of them: allpaths.c:4969 runs once per ci
+EXPLAIN (COSTS OFF, SUMMARY ON)
+SELECT id FROM (
+    SELECT id, c1, c2, c3, c4, c5, count(*) OVER w AS n
+    FROM rpr_w8
+    WINDOW w AS (ORDER BY id
+                 ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+                 PATTERN (A+)
+                 DEFINE A AS c1+c2+c3+c4+c5 &gt; 0)
+) t WHERE n &gt; 0;</pre><p>To observe it the column count has to go to the worst case (28 columns) and planning time read with <code>SUMMARY ON</code>. Not executed.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">It is deferred because <b>the measured gain is small</b> (+0.14 ms). Nothing currently justifies raising its priority.</div></div></div></div>
+<figure><div class="scroller"><svg viewBox="0 0 880 268" width="880" height="268" role="img" aria-label="RPRPatternElement 16-byte wire layout"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" style="fill:var(--line-2)"/></marker></defs><text x="6" y="16" text-anchor="start" font-size="11" style="fill:var(--l1)" font-weight="600">RPRPatternElement &mdash; 16 bytes, no holes (plannodes.h:1256-1279)</text><rect x="6" y="28" width="49" height="42" rx="4" style="fill:var(--surface-2);stroke:var(--l1)" stroke-width="1"/><text x="30.5" y="46.0" text-anchor="middle" font-size="9.5" font-weight="600" style="fill:var(--l1)">varId</text><text x="30.5" y="59.0" text-anchor="middle" font-size="9.5">1B</text><rect x="59" y="28" width="49" height="42" rx="4" style="fill:var(--surface-2);stroke:var(--l1)" stroke-width="1"/><text x="83.5" y="46.0" text-anchor="middle" font-size="9.5" font-weight="600" style="fill:var(--l1)">depth</text><text x="83.5" y="59.0" text-anchor="middle" font-size="9.5">1B</text><rect x="112" y="28" width="49" height="42" rx="4" style="fill:var(--surface-2);stroke:var(--l1)" stroke-width="1"/><text x="136.5" y="46.0" text-anchor="middle" font-size="9.5" font-weight="600" style="fill:var(--l1)">flags</text><text x="136.5" y="59.0" text-anchor="middle" font-size="9.5">1B</text><rect x="165" y="28" width="49" height="42" rx="4" style="fill:var(--brick-soft);stroke:var(--brick)" stroke-width="1"/><text x="189.5" y="46.0" text-anchor="middle" font-size="9.5" font-weight="600" style="fill:var(--brick)">reserved</text><text x="189.5" y="59.0" text-anchor="middle" font-size="9.5">1B</text><rect x="218" y="28" width="208" height="42" rx="4" style="fill:var(--surface-2);stroke:var(--l1)" stroke-width="1"/><text x="322.0" y="46.0" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--l1)">min</text><text x="322.0" y="59.0" text-anchor="middle" font-size="10.5">4B</text><rect x="430" y="28" width="208" height="42" rx="4" style="fill:var(--surface-2);stroke:var(--l1)" stroke-width="1"/><text x="534.0" y="46.0" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--l1)">max</text><text x="534.0" y="59.0" text-anchor="middle" font-size="10.5">4B</text><rect x="642" y="28" width="102" height="42" rx="4" style="fill:var(--surface-2);stroke:var(--l1)" stroke-width="1"/><text x="693.0" y="46.0" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--l1)">next</text><text x="693.0" y="59.0" text-anchor="middle" font-size="10.5">2B</text><rect x="748" y="28" width="102" height="42" rx="4" style="fill:var(--surface-2);stroke:var(--l1)" stroke-width="1"/><text x="799.0" y="46.0" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--l1)">jump</text><text x="799.0" y="59.0" text-anchor="middle" font-size="10.5">2B</text><text x="6" y="84" text-anchor="middle" font-size="9" style="fill:var(--muted)">0</text><text x="218" y="84" text-anchor="middle" font-size="9" style="fill:var(--muted)">4</text><text x="430" y="84" text-anchor="middle" font-size="9" style="fill:var(--muted)">8</text><text x="642" y="84" text-anchor="middle" font-size="9" style="fill:var(--muted)">12</text><text x="854" y="84" text-anchor="middle" font-size="9" style="fill:var(--muted)">16</text><text x="6" y="115" text-anchor="start" font-size="10.5" style="fill:var(--l2)" font-weight="600">copyfuncs.c:188</text><text x="6" y="129" text-anchor="start" font-size="10" style="fill:var(--muted)">memcpy(sizeof) &mdash; all 16 bytes</text><rect x="300" y="102" width="574" height="26" rx="3" style="fill:var(--surface-2);stroke:var(--l2)"/><text x="587.0" y="119" text-anchor="middle" font-size="9.5" style="fill:var(--l2)">varId depth flags reserved min max next jump</text><text x="6" y="161" text-anchor="start" font-size="10.5" style="fill:var(--amber)" font-weight="600">outfuncs.c:764</text><text x="6" y="175" text-anchor="start" font-size="10" style="fill:var(--muted)">writes seven fields &mdash; no reserved</text><rect x="300" y="148" width="468" height="26" rx="3" style="fill:var(--surface-2);stroke:var(--amber)"/><text x="534.0" y="165" text-anchor="middle" font-size="9.5" style="fill:var(--amber)">varId depth flags &mdash; min max next jump</text><rect x="774" y="148" width="100" height="26" rx="3" style="fill:none;stroke:var(--brick);stroke-dasharray:3 3"/><text x="824" y="165" text-anchor="middle" font-size="9.5" style="fill:var(--brick)">reserved lost</text><text x="6" y="207" text-anchor="start" font-size="10.5" style="fill:var(--amber)" font-weight="600">readfuncs.c:603</text><text x="6" y="221" text-anchor="start" font-size="10" style="fill:var(--muted)">palloc0, then reads seven &mdash; reserved stays 0</text><rect x="300" y="194" width="468" height="26" rx="3" style="fill:var(--surface-2);stroke:var(--amber)"/><text x="534.0" y="211" text-anchor="middle" font-size="9.5" style="fill:var(--amber)">varId depth flags &mdash; min max next jump</text><rect x="774" y="194" width="100" height="26" rx="3" style="fill:none;stroke:var(--brick);stroke-dasharray:3 3"/><text x="824" y="211" text-anchor="middle" font-size="9.5" style="fill:var(--brick)">reserved lost</text><rect x="6" y="240" width="868" height="22" rx="4" style="fill:var(--brick-soft);stroke:var(--brick)" stroke-width="1"/><text x="440.0" y="254.5" text-anchor="middle" font-size="10.5">The asymmetry originates in copy's blanket memcpy, not in out/read &mdash; add a field and only copy stays silently correct</text></svg></div><figcaption><b>R2</b> &mdash; <code>RPRPatternElement</code> is exactly 16 bytes with no holes. copy moves all of it with <code>memcpy</code> while out/read handle seven fields, so <code>reserved</code> is lost on the round trip. The value is always 0, so there is no symptom today &mdash; but <b>the asymmetry originates in copy's blanket move, not in out/read</b>, and a <code>sizeof</code> assertion cannot catch a field being <em>repurposed</em>.</figcaption></figure>
+<div class="mod" style="--lane:var(--l2)"><div class="modhead"><h2>Hand-written serialization</h2><span class="path">nodes/{copy,out,read}funcs.c &middot; tcop/postgres.c</span><span class="cnt">4 open</span></div><p class="modnote">None of the three is observable from SQL &mdash; and the reason is <b>not</b> R3-1 but <b>each defect's own unreachability</b>. The causal chain the ledger recorded is inverted here.</p><div class="card"><div class="head"><span class="code">R2-1</span><span class="ttl">copy moves reserved wholesale while out/read ignore it, so the three functions disagree with the header</span><span class="pill under">UNDERSPECIFIED &middot; no mechanism given</span><span class="pill band">new 2</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>copyfuncs.c:188</code> <code>memcpy</code>s the full <code>sizeof(RPRPatternElement)</code> (16 bytes, reserved included). <code>outfuncs.c:764-771</code> writes <b>seven fields only</b>. <code>readfuncs.c:603</code> zero-fills with <code>palloc0_array</code> and reads seven. <code>plannodes.h:1266</code> <b>documents an eight-field layout.</b> All three paths currently hold 0, and <b>no code in the tree ever writes a non-zero reserved.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Pick one: (A) treat the header as authoritative and add reserved to out/read, or (B) state in the header that it is not serialized. Then prevent recurrence with <code>StaticAssertDecl(sizeof(RPRPatternElement) == 16, ...)</code> so adding a field breaks the build.</div></div><div class="row corr"><div class="k">Correction</div><div class="v"><b>Drop (A) and the static assert; keep (B) only.</b> The assert <b>does not catch the risk this item describes</b> &mdash; if a later patch repurposes reserved as a real field, which is exactly the scenario, <code>sizeof</code> stays 16, the assert passes, and out/read silently drop the value. <b>It catches size changes, not meaning changes.</b> (A) is actively bad: it would put a padding byte with zero consumers and a constant value into every plan serialization, and <code>RPRPattern</code> travels the parallel-worker path. Instead pin in <code>plannodes.h:1263-1279</code> that seven fields are serialized and reserved is pure padding, and annotate the <code>memcpy</code> at <code>copyfuncs.c:186</code> as an <b>explicit exception</b>. If enforcement is wanted, put the serialized-field list directly above the format string in <code>_outRPRPattern</code> and have the header point at it &mdash; <b>the place someone touching the struct actually reads.</b></div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/include/nodes/plannodes.h:1263-1279</span><span>src/backend/nodes/outfuncs.c:764</span><span>src/backend/nodes/readfuncs.c:607</span><span>src/backend/nodes/copyfuncs.c:186-190</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="none">Reproduction &middot; none</span><span class="exp">there is no input that reproduces it</span></div><p><b>There is no input to reproduce.</b> Nothing in the tree writes a non-zero reserved, so no SQL can make the two paths diverge in value. Observing it would require adding a consumer first, and that is a modification, not a reproduction.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">Behaviour does not change today. It is unfixed because with no consumer the symptom count is zero; <b>the risk arrives when someone repurposes reserved.</b></div></div></div><div class="card"><div class="head"><span class="code">R2-2</span><span class="ttl">varNames is written with outToken and read with debackslash &mdash; the writer's counterpart is nullable_string</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill band">new 2</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>outfuncs.c:749</code> writes via <code>outToken()</code>, which emits <code>&lt;&gt;</code> for NULL and <code>""</code> for the empty string. <code>readfuncs.c:589</code> reads with <code>debackslash()</code>, which <b>knows neither sentinel</b> &mdash; NULL comes back as an empty string and an empty name as a two-character literal. The counterpart is <code>nullable_string</code> at <code>readfuncs.c:187-197</code>. <b>The same trio disagrees a second time</b>: <code>outfuncs.c:742</code> permits and emits <code>{numVars&gt;0, varNames==NULL}</code>, <code>readfuncs.c:583/595</code> restores it, and <code>copyfuncs.c:180-183</code> then <b>dereferences NULL in <code>pstrdup</code>.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Fix it as a contract, not as one line. (a) Change <code>readfuncs.c:589</code> to <code>nullable_string</code>. (b) Reject impossible states with <code>elog(ERROR)</code> instead of quietly constructing them. (c) Remove the disjunct at <code>outfuncs.c:742</code>. (d) Extend the assertion in <code>copyfuncs.c</code> to cover <code>varNames != NULL</code>. <b>Applying (a) alone turns an unreachable mis-wiring into a NULL dereference that fires once reached.</b></div></div><div class="row corr"><div class="k">Correction</div><div class="v">Keep (a)(b)(d). <b>Widen (b) to the whole function</b> &mdash; the &ldquo;skip )&rdquo; at <code>readfuncs.c:591</code> and <code>:630</code> never checks that the token really is <code>)</code>, so an input whose <code>numVars</code>/<code>numElements</code> disagrees with the actual list length keeps reading a desynchronized token stream. That is the same class as putting an elog at <code>:583</code>. <b>(c) is half a fix</b> &mdash; removing the disjunct still emits <code>&lt;&gt;</code> when <code>numVars == 0</code>. Mirror the elements branch at <code>outfuncs.c:757</code> instead: assert <code>numVars &gt; 0 &amp;&amp; varNames != NULL</code>, emit the list unconditionally, and delete the <code>&lt;&gt;</code> branch entirely.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/nodes/readfuncs.c:583</span><span>src/backend/nodes/readfuncs.c:589</span><span>src/backend/nodes/readfuncs.c:591</span><span>src/backend/nodes/readfuncs.c:630</span><span>src/backend/nodes/outfuncs.c:742</span><span>src/backend/nodes/outfuncs.c:757</span><span>src/backend/nodes/copyfuncs.c:180-183</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="none">Reproduction &middot; none</span><span class="exp">there is no input that reproduces it</span></div><p><b>Unreachable at HEAD</b>, so there is no input. <code>varNames</code> entries are only names that passed <code>Assert(te-&gt;resname != NULL)</code> at <code>rpr.c:2063</code>, and <code>scan.l:781/791</code> rejects empty identifiers. Names needing escapes (<code>DEFINE "a b"</code>) round-trip correctly because <code>outToken</code> and <code>debackslash</code> agree there.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">Following the direction literally &mdash; <b>(a) alone &mdash; leaves the regressions passing while opening a new NULL-dereference path.</b> That is why this cannot ship as a one-liner.</div></div></div><div class="card"><div class="head"><span class="code">R2-3</span><span class="ttl">flags is written with %u and read with atoi &mdash; against the rule stated at readfuncs.c:177</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill band">new 2</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>outfuncs.c:764,767</code> writes with <code>%u</code>; <code>readfuncs.c:621</code> reads with <code>atoi</code>. <code>readfuncs.c:177</code> states the rule in prose &mdash; <em>use atoi() to read values written with %d, or atoui() to read values written with %u</em>. <code>atoui</code> already exists at <code>:182</code>. Because <code>RPRElemFlags</code> is <code>uint8</code> with bits only up to <code>0x10</code>, <b>there is no value loss today.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Change <code>atoi</code> to <code>atoui</code> at <code>:621</code> and split <code>flags</code> out of the local declaration at <code>readfuncs.c:608</code> as <code>unsigned int</code> (the other six are written with <code>%d</code>, so they keep <code>int</code>+<code>atoi</code>). <b>Without also fixing the declaration</b>, the unsigned result is narrowed straight back into a signed type and the very mismatch being reported survives one level down.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/nodes/readfuncs.c:608</span><span>src/backend/nodes/readfuncs.c:621</span><span>src/backend/nodes/outfuncs.c:764</span><span>src/backend/nodes/outfuncs.c:767</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="none">Reproduction &middot; none</span><span class="exp">there is no input that reproduces it</span></div><p>No input diverges at HEAD. For <code>atoi</code> and <code>atoui</code> to differ, the written value would have to exceed <code>INT_MAX</code>, which requires widening the typedef first.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">The change itself is risk-free (generated code already uses the same macros). The risk is that <b>the safety argument rests on a typedef width rather than on a fact about the code</b> &mdash; widen <code>RPRElemFlags</code> to <code>uint16</code> and it silently becomes a defect. <b>This is the only one of the three that the adversarial pass left standing unchanged.</b></div></div></div><div class="card"><div class="head"><span class="code">R3-1</span><span class="ttl">The plan-path equivalence check is #ifdef NOT_USED &mdash; the layer call is right, but &ldquo;this is why R2 is invisible&rdquo; is wrong</span><span class="pill under">UNDERSPECIFIED &middot; no mechanism given</span><span class="pill band">new 3</span></div><div class="row"><div class="k">Evidence</div><div class="v">At <code>postgres.c:934-940</code> and <code>:957-963</code> the <code>plan = new_plan;</code> after each <code>#ifdef NOT_USED</code> runs unconditionally. The layer call holds &mdash; <code>RPRPattern</code> is built at <code>createplan.c:2665</code> and attached to <code>WindowAgg.rpPattern</code>, making it a <b>plan-only node</b>; what rides on the Query is the different type <code>RPRPatternNode</code>. The absence of <code>equal()</code> checks out too: <code>Plan</code> carries <code>no_equal</code> and <code>gen_node_support.pl:409</code> propagates it to every subtype.</div></div><div class="row fix"><div class="k">Direction</div><div class="v">Keep the decision to leave this outside the series, but rewrite it in two halves. (a) <b>Correct the wording</b> &mdash; R3-1 is not the mechanism hiding R2; it is a separate gap. (b) Turn the review question into one that can be answered. (c) Inside the series, what actually protects the trio is <b>structure, not tests</b>.</div></div><div class="row corr"><div class="k">Correction</div><div class="v">Keep (a) and (c). <b>Fix (b)</b> &mdash; writing <code>_equalRPRPattern</code> as a <code>memcmp</code> is wrong. Padding is not the problem (the struct is exactly 16 bytes with no holes); <b>reserved is.</b> The round trip drops it, so a <code>memcmp</code> comparator would produce <b>false mismatches</b> the moment a builder leaves it non-zero, and while it stays zero it would <b>actively certify as &ldquo;equal&rdquo; a serialization that is losing a field outright.</b> The comparator has to compare the seven fields serialization really carries, and <b>R2-1 has to be disposed of first.</b> Also retitle this section from &ldquo;reproduction&rdquo; to <b>&ldquo;state check&rdquo;</b>.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/tcop/postgres.c:934</span><span>src/backend/tcop/postgres.c:957</span><span>src/include/nodes/plannodes.h:194</span><span>src/include/nodes/plannodes.h:1297</span><span>src/backend/nodes/gen_node_support.pl:409</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre># state check, not a reproduction -- neither command exercises a symptom
+grep -n -B4 -A8 &quot;equal() currently does not have routines&quot; \
+    src/backend/tcop/postgres.c
+grep -n &quot;pg_node_attr(no_equal&quot; src/include/nodes/plannodes.h
+
+# this run does exercise _copy/_out/_readRPRPattern on every RPR plan in an
+# assert build -- but it never compares, so passing is not evidence
+PGOPTIONS=&#x27;-c debug_copy_parse_plan_trees=on -c debug_write_read_parse_plan_trees=on&#x27; \
+  pg-regress rpr rpr_base rpr_explain rpr_integration rpr_nfa</pre><p><b>A state check, not a symptom reproduction.</b> The two greps confirm the defect's state from the tree rather than from prose, and the third run is cited only as evidence of <b>what it does and does not exercise.</b></p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">Reviving it is the risky side &mdash; generating <code>_equal*</code> for every <code>Plan</code> subtype could <b>flood the buildfarm with spurious warnings</b> from nodes whose fields legitimately differ after copy, and each node type needs individual review. <b>There is nothing to fix inside RPR.</b></div></div></div></div>
+<div class="mod" style="--lane:var(--l6)"><div class="modhead"><h2>Executor &middot; record</h2><span class="path">executor/nodeWindowAgg.c &middot; hackers/rpr/items</span><span class="cnt">2 open</span></div><p class="modnote">One deferred performance item and one document. Neither bears on correctness, but leaving Q4-1 means <b>the next pass starts from a stale premise.</b></p><div class="card"><div class="head"><span class="code">PF1</span><span class="ttl">One read pointer is shared by the frontier and match-start navigation, so crossing the spill boundary re-reads physically</span><span class="pill incomplete">INCOMPLETE &middot; misses a site</span><span class="pill deferred">deferred</span><span class="pill band">deferred</span></div><div class="row"><div class="k">Evidence</div><div class="v"><code>nodeWindowAgg.c:1288-1293</code> allocates <code>nav_winobj</code> exactly one <code>markptr</code> and one <code>readptr</code>. <b>Two consumers share it</b> &mdash; the frontier (<code>rpr_prepare_row()</code> &rarr; <code>window_gettupleslot</code> at <code>:4845</code>) and match-start navigation (<code>ExecRPRNavGetSlot()</code> at <code>:3167</code>). Past the spill boundary the two push each other's position, producing <b>re-reads proportional to match length.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">It ends inside <code>nodeWindowAgg.c</code> &mdash; add a match-start-only <code>WindowObject</code> (or a readptr/seekpos/markptr set) and point <code>ExecRPRNavGetSlot()</code> at it.</div></div><div class="row corr"><div class="k">Correction</div><div class="v"><b>Cut along the target axis, not the consumer axis.</b> Use <b>three</b> read pointers &mdash; frontier-only (mark at <code>currentPos</code>), match-start-only (<code>FIRST</code>/<code>LAST</code> family, mark at <code>Max(matchStartRow + navFirstOffset, 0)</code>, negative allowed), and frontier-relative (<code>PREV</code>/<code>NEXT</code>, mark at <code>Max(currentPos - navMaxOffset, 0)</code>). Have <code>ExecRPRNavGetSlot</code> pick by nav kind and compute each mark only over the range that pointer actually reaches &mdash; <b>the current <code>Min</code> is an artefact of one pointer serving two roles</b> and should disappear with the split.</div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>src/backend/executor/nodeWindowAgg.c:1288-1293</span><span>src/backend/executor/nodeWindowAgg.c:3167</span><span>src/backend/executor/nodeWindowAgg.c:4845</span><span>src/include/nodes/execnodes.h:2817</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="derived">Reproduction &middot; derived</span><span class="exp">constructed by reading code; never executed</span></div><pre>SET work_mem = &#x27;64kB&#x27;;
+SELECT count(*) FROM (
+  SELECT id, count(*) OVER w AS cnt
+  FROM (SELECT g AS id, repeat(&#x27;x&#x27;, 50) AS pad, (g % 11) AS v
+        FROM generate_series(0, 3999) g) t
+  WINDOW w AS (ORDER BY id
+               ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+               AFTER MATCH SKIP PAST LAST ROW
+               PATTERN (A+)
+               DEFINE A AS v &gt;= FIRST(v))
+) s;
+-- compare wall time against work_mem = &#x27;4MB&#x27;</pre><p>Built to contrast on <code>work_mem</code> alone. Not executed &mdash; the increment map's performance section carries an 08-15 measurement.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">It is deferred because <b>changing executor data structures</b> exceeds this series' risk budget. More pointers also means more tuplestore read pointers per partition, hence more memory.</div></div></div><div class="card"><div class="head"><span class="code">Q4-1</span><span class="ttl">items/L06-windowagg-elimination.md describes the tree as it was before 4003 and 4004</span><span class="pill under">UNDERSPECIFIED &middot; no mechanism given</span><span class="pill band">tracker</span></div><div class="row"><div class="k">Evidence</div><div class="v">Four places in <code>rpr/items/L06-windowagg-elimination.md</code> disagree with the code &mdash; (1) line 3 says <code>not started</code>, but 4003 already added the active-window decision; (2) guard 2 in the list at lines 12-15 was removed by 4004; (3) the SIGSEGV claim at lines 16-17 has no basis. <b><code>INDEX.md</code> has already been corrected; only the item file drifts.</b></div></div><div class="row fix"><div class="k">Direction</div><div class="v">Rewrite the body &mdash; align the status with <code>INDEX.md:57</code>, drop guard 2 from the list, and replace the SIGSEGV claim with the one observable difference that really remains (flattening removes the volatility error report).</div></div><div class="row corr"><div class="k">Correction</div><div class="v">Add a sixth item &mdash; <b>rewrite the &ldquo;correlation&rdquo; paragraph at lines 28-34.</b> Delete the definition &ldquo;L06 = keep the WindowAgg because DEFINE has side effects&rdquo;, record that 4004 discarded that premise, and note that the &ldquo;(b) preferred&rdquo; judgement at line 33 is therefore up for review. Remove <code>INDEX.md:57</code> from the touch sites &mdash; it is the control, not a target. <b>Exactly one file needs updating.</b></div></div><div class="row"><div class="k">Touch sites</div><div class="v"><div class="sites"><span>hackers/rpr/items/L06-windowagg-elimination.md</span></div></div></div><div class="row"><div class="k">Reproduction</div><div class="v"><div class="repro"><div class="reprolab"><span class="none">Reproduction &middot; none</span><span class="exp">there is no input that reproduces it</span></div><p>A documentation item, so nothing to reproduce. The controls are <code>INDEX.md:57</code> and <code>allpaths.c:4898-4900</code> &middot; <code>:4960-4962</code>.</p></div></div></div><div class="row"><div class="k">Risk</div><div class="v">None &mdash; documentation only. Left alone, <b>the next pass redesigns L06 on a stale premise.</b></div></div></div></div>
+
+  <div class="mod">
+    <div class="modhead" style="--lane:var(--brick)"><h2>What has to be fixed together</h2>
+      <span class="cnt">four bundles</span></div>
+    <div class="tablewrap"><table>
+      <tr><th>Bundle</th><th>Why</th><th>Separately</th></tr>
+      <tr><td class="m nw"><b>W2-1</b> + <b>W3/Z3</b></td>
+          <td>One line of one gate (<code>analyze.c:1865</code>). One says widen it; the other is the mis-rejection that widening exposes.</td>
+          <td>W2-1 alone makes a <b>standard-legal shape start failing</b> &mdash; it introduces a regression</td></tr>
+      <tr><td class="m nw"><b>W4-1</b> + <b>Q2-9</b></td>
+          <td>The change that deletes the guard, and the regression recording what the guard was doing. RPR+EXISTS coverage is currently zero.</td>
+          <td>Delete the term with no regression and <b>the next person restores it, unopposed</b></td></tr>
+      <tr><td class="m nw"><b>W6-1</b> + <b>Q2-6</b></td>
+          <td>The code whose snapshot goes stale, and a test of <b>precisely the shape</b> 4004 removed with a one-character edit.</td>
+          <td>Restoring the test alone <b>fails against current code</b> &mdash; which is the point, so it must be one patch</td></tr>
+      <tr><td class="m nw"><b>R2-1</b> &rarr; <b>R3-1</b></td>
+          <td>An ordering dependency. Until it is settled whether reserved is serialized, <code>_equalRPRPattern</code> cannot be written.</td>
+          <td>Written first, the comparator <b>certifies the field loss as &ldquo;equal&rdquo;</b></td></tr>
+    </table></div>
+    <p class="modnote">
+      <b>W8 goes after Q2-6.</b> Precomputing the DEFINEs of dead windows is avoidable only once the active-window decision
+      is itself correct &mdash; an ordering constraint, not a bundle.
+    </p>
+  </div>
+
+<div class="mod"><div class="modhead" style="--lane:var(--l1)"><h2>Recommended order</h2><span class="cnt">seven steps</span></div><p class="modnote">The first three finish <b>within this submission</b>. The last four are entangled with the 4XXX band and wait on how that band is disposed of.</p><div class="steps">
+<div class="step"><div class="n">1</div><div class="body"><div class="what">E1-1</div><div class="why">The only behavioural defect, and not entangled with 4XXX. But <b>the interaction with the volatility check has to be disposed of first</b> &mdash; (i) preserve today's boundary, or (ii) tighten and pin new expected output.</div></div></div>
+<div class="step"><div class="n">2</div><div class="body"><div class="what">R2-1 &rarr; R2-2 &middot; R2-3</div><div class="why">Close the serialization contract in one commit. Since R2-1 lands on (B) &mdash; pin it in the header &mdash; the code changes are R2-2 and R2-3 only, and <b>R2-2 must fix all four sites together.</b></div></div></div>
+<div class="step"><div class="n">3</div><div class="body"><div class="what">Q4-1</div><div class="why">One documentation file. Skip it and the next pass redesigns L06 on a premise that no longer holds.</div></div></div>
+<div class="step"><div class="n">4</div><div class="body"><div class="what">W6-1 + Q2-6</div><div class="why">The two-pass rewrite in allpaths.c and the test that pins it. <b>W8 layers on top of this.</b></div></div></div>
+<div class="step"><div class="n">5</div><div class="body"><div class="what">W4-1 + Q2-9</div><div class="why">Delete two terms, add EXISTS coverage. Take the shape that reduces expected-output churn to <code>rpr_base.out:2430</code> alone.</div></div></div>
+<div class="step"><div class="n">6</div><div class="body"><div class="what">W2-1 + W3/Z3</div><div class="why"><b>The largest bundle</b>, and it touches parse analysis and the planner together. Moving the junk-TLE mechanism into <code>make_window_input_target()</code> has to come first, so this goes last.</div></div></div>
+<div class="step"><div class="n">7</div><div class="body"><div class="what">D1-3 &middot; Q2-5</div><div class="why">Move the gate and restore the deleted coverage. Independent of the bundles above, but it moves expected output broadly.</div></div></div>
+</div></div>
+<div class="prose"><h2>What reading alone could not settle</h2><ul style="display:flex;flex-direction:column;gap:9px;padding-left:19px;margin:0">
+<li>For E1-1, is the volatility boundary to be <b>preserved or tightened</b>? That is a <b>policy decision</b>, not a code judgement, and upstream has to answer it.</li>
+<li>Between W2-1 and W3/Z3, <b>which direction</b>? The stopgap that widens the gate, or removing it per ISO 6.4. They are mutually exclusive.</li>
+<li>W3/Z3's correction assumes something <b>not confirmed</b>: whether <code>make_window_input_target()</code>/<code>WindowAgg</code> really runs above the Agg output, and whether it sits on a MixedAgg under grouping sets. Reading alone does not settle it.</li>
+<li>Is upstream willing to lift <code>no_equal</code> from the <code>Plan</code> subtree for R3-1? If not, the item is permanently deferred.</li>
+<li>W5 is <b>owned by the review-line base</b>. Whether this series may dispose of it at all has to be settled first.</li>
+<li>How much per-partition memory does PF1's pointer split actually cost? Without a measurement the deferral cannot be overturned.</li>
+</ul></div>
+
+  <footer>
+    RPR &middot; 17 open defects &middot; fix directions re-examined &middot; 2026-08-20<br>
+    Tree under audit <a href="https://github.com/assam258-5892/postgres/tree/RPR-20260819">RPR-20260819</a>
+    (<code>RPR-patch..RPR</code>, 44 commits) &middot; the state report is the
+    <a href="2026-08-19-rpr-increment-map.en.html">increment map, 08-19 edition</a><br>
+    Written with <b>no build and no test run</b> &mdash; from reading code and comparing expected output.
+    The <b>recorded</b> / <b>derived</b> labels mark that boundary.
+  </footer>
+</div>
