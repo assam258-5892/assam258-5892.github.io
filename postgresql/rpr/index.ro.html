@@ -1336,7 +1336,7 @@
   "image": "https://assam258-5892.github.io/postgresql/rpr/card.png",
   "inLanguage": "ro",
   "datePublished": "2026-05-03",
-  "dateModified": "2026-05-03",
+  "dateModified": "2026-11-20",
   "author": [
     {
       "@type": "Person",
@@ -1421,7 +1421,7 @@
     Un tur ghidat prin ISO/IEC 19075-5 · SQL R020 în PostgreSQL — ce s-a construit, ce rămâne nescris și cum se execută efectiv.
   </p>
   <div class="hero-lead">
-    Material complementar posterului expus la PGConf.dev 2026.<br>Parcurgeți standardul, urmăriți exemple practice, explorați proiectarea, apoi acționați un simulator NFA în timp real cu propriile dumneavoastră tipare.<br>Discuție: <a class="nowrap-link" href="https://www.postgresql.org/message-id/flat/20230625.210509.1276733411677577841.t-ishii%40sranhm.sra.co.jp" target="_blank" rel="noopener">fir&nbsp;pgsql-hackers</a> · <a class="nowrap-link" href="https://postgr.es/m/20260502.140304.670813149418899420.ishii@postgresql.org" target="_blank" rel="noopener">cel&nbsp;mai&nbsp;recent&nbsp;patch&nbsp;(v47)</a> · <a class="nowrap-link" href="https://commitfest.postgresql.org/patch/4460/" target="_blank" rel="noopener">commitfest&nbsp;#4460</a>.
+    Material complementar posterului expus la PGConf.dev 2026.<br>Parcurgeți standardul, urmăriți exemple practice, explorați proiectarea, apoi acționați un simulator NFA în timp real cu propriile dumneavoastră tipare.<br>Discuție: <a class="nowrap-link" href="https://www.postgresql.org/message-id/flat/20230625.210509.1276733411677577841.t-ishii%40sranhm.sra.co.jp" target="_blank" rel="noopener">fir&nbsp;pgsql-hackers</a> · <a class="nowrap-link" href="https://postgr.es/m/20261117.181959.2095644820042588039.ishii@postgresql.org" target="_blank" rel="noopener">cel&nbsp;mai&nbsp;recent&nbsp;patch&nbsp;(v55)</a> · <a class="nowrap-link" href="https://commitfest.postgresql.org/patch/4460/" target="_blank" rel="noopener">commitfest&nbsp;#4460</a>.
   </div>
   <div class="hero-authors">
     <strong>Tatsuo Ishii</strong> — SRA OSS K.K.
@@ -1475,7 +1475,7 @@
   </p>
 
   <p>
-    Standardul definește două suprafețe pentru aceeași mașinărie subiacentă. Caracteristica <strong>R010</strong> plasează o clauză <code>MATCH_RECOGNIZE</code> în lista <code>FROM</code> pentru a produce un tabel derivat; caracteristica <strong>R020</strong> integrează aceeași logică de tipare într-o specificație <code>WINDOW</code> pentru a produce ieșire de tip funcție-fereastră. Cele două suprafețe împart cea mai mare parte a sintaxei și toată semantica, dar constituie puncte de intrare distincte funcțional — o bază de date poate implementa una sau ambele.
+    Standardul definește două suprafețe pentru aceeași mașinărie subiacentă. Caracteristica <strong>R010</strong> plasează o clauză <code>MATCH_RECOGNIZE</code> în lista <code>FROM</code> pentru a produce un tabel derivat; caracteristica <strong>R020</strong> integrează aceeași logică de tipare într-o specificație <code>WINDOW</code> pentru a produce ieșire de tip funcție-fereastră. Cele două suprafețe au în comun o parte considerabilă a sintaxei și a semanticii (19075-5 notează câteva diferențe specifice R020 în §6.3.3), dar constituie puncte de intrare distincte funcțional — o bază de date poate implementa una sau ambele.
   </p>
 
   <p>
@@ -1483,7 +1483,7 @@
   </p>
 
   <p>
-    Suprafața R020 este restrânsă, dar expresivă. O interogare atașează un tipar la o fereastră prin adăugarea a trei clauze în specificația ferestrei: <code>PATTERN</code> descrie o expresie regulată peste <em>variabilele de tipar</em> denumite, <code>DEFINE</code> furnizează predicatul boolean care identifică fiecare variabilă, iar <code>AFTER MATCH SKIP</code> controlează modul în care potrivirile succesive sunt poziționate în cadrul partiției.
+    Suprafața R020 este restrânsă, dar expresivă. O interogare atașează un tipar la o fereastră prin adăugarea de clauze în interiorul unei specificații de fereastră al cărei cadru este <code>ROWS BETWEEN CURRENT ROW AND …</code>: <code>PATTERN</code> descrie o expresie regulată peste <em>variabilele de tipar</em> denumite, <code>DEFINE</code> furnizează predicatul boolean care identifică fiecare variabilă, iar clauza opțională <code>AFTER MATCH SKIP</code> (implicit <code>PAST LAST ROW</code>) controlează modul în care potrivirile succesive sunt poziționate în cadrul partiției.
   </p>
 
   <p>
@@ -1506,7 +1506,10 @@
 
   <dl class="transforms">
     <dt>Clauza PATTERN</dt>
-    <dd>Definește tiparul de rânduri în interiorul unei specificații de fereastră.</dd>
+    <dd>Definește tiparul de rânduri în interiorul unei specificații de fereastră; până la 240 de variabile de tipar distincte.</dd>
+
+    <dt>Cadrul ferestrei</dt>
+    <dd><code>ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING</code> sau <code>ROWS BETWEEN CURRENT ROW AND</code> <em>n</em> <code>FOLLOWING</code> cu <em>n</em>&nbsp;&ge;&nbsp;1 (19075-5&nbsp;§6.10.2); orice alt cadru este respins, iar <code>EXCLUDE NO OTHERS</code> este singura excludere acceptată.</dd>
 
     <dt>Regex: + * ? |</dt>
     <dd>Cuantificatori și alternare standard.</dd>
@@ -1527,13 +1530,19 @@
     <dd>Referințele de coloană necalificate în <code>DEFINE</code> (ex.: <code>Price</code> simplu) se rezolvă la rândul curent, conform 19075-5&nbsp;§4.10/§4.16.</dd>
 
     <dt>PREV, NEXT (cu deplasament)</dt>
-    <dd>Accesează <em>n</em> rânduri înainte/după rândul curent (implicit 1); argumentul interior este o expresie de valoare arbitrară evaluată la rândul navigat.</dd>
+    <dd>Accesează <em>n</em> rânduri înainte/după rândul curent (implicit 1); argumentul interior este evaluat la rândul navigat.</dd>
 
     <dt>FIRST, LAST (cu deplasament)</dt>
     <dd>Accesează un rând relativ la potrivire; <code>FIRST(expr, n)</code> țintește rândul aflat <em>n</em> după începutul potrivirii, <code>LAST(expr, n)</code> rândul aflat <em>n</em> înainte de cel mai recent rând al potrivirii.</dd>
 
     <dt>Navigare compusă (patru forme)</dt>
     <dd>Pasul exterior PREV/NEXT suprapus peste un FIRST/LAST interior: <code>PREV(FIRST(expr))</code>, <code>NEXT(FIRST(expr))</code>, <code>PREV(LAST(expr))</code>, <code>NEXT(LAST(expr))</code> — atât pasul interior, cât și cel exterior acceptă propriul deplasament.</dd>
+
+    <dt>Nume de navigare</dt>
+    <dd><code>PREV</code>, <code>NEXT</code>, <code>FIRST</code> și <code>LAST</code> scrise ca apeluri necalificate în interiorul <code>DEFINE</code> înseamnă întotdeauna navigare; o funcție a utilizatorului cu același nume trebuie calificată acolo cu schema.</dd>
+
+    <dt>Argumente de navigare</dt>
+    <dd>Pentru <code>PREV</code>, <code>NEXT</code>, <code>FIRST</code> și <code>LAST</code>, argumentul interior trebuie să conțină cel puțin o referință de coloană, iar deplasamentul trebuie să fie o constantă la runtime.</dd>
 
     <dt>INITIAL</dt>
     <dd>Potrivirile de tipar trebuie să înceapă la rândul curent (implicit).</dd>
@@ -1560,11 +1569,11 @@
   </p>
 
   <p>
-    A doua grupare privește țintele alternative de salt: <code>AFTER MATCH SKIP TO</code> <em>etichetă</em>, <code>AFTER MATCH SKIP TO FIRST</code> <em>var</em> și <code>AFTER MATCH SKIP TO LAST</code> <em>var</em>. Acestea depind, de asemenea, de istoricul potrivirii, întrucât executorul trebuie să poată indica un rând etichetat anume în interiorul celei mai recente potriviri.
+    A doua grupare privește țintele alternative de salt: <code>AFTER MATCH SKIP TO FIRST</code> <em>var</em> și <code>AFTER MATCH SKIP TO [LAST]</code> <em>var</em> (<code>SKIP TO</code> <em>var</em> simplu înseamnă <code>SKIP TO LAST</code> <em>var</em>). Acestea depind, de asemenea, de istoricul potrivirii, întrucât executorul trebuie să poată indica rândul mapat la o variabilă dată în interiorul celei mai recente potriviri.
   </p>
 
   <p>
-    Elementele rămase formează o coadă eterogenă: cuvântul-cheie <code>SEEK</code> (alternativa la <code>INITIAL</code>), tiparul vid <code>()</code>, forma de excludere <code>{- … -}</code> și operatorul insensibil la ordine <code>PERMUTE</code>.
+    Elementele rămase formează o coadă eterogenă: cuvântul-cheie <code>SEEK</code> (alternativa la <code>INITIAL</code>), tiparul vid <code>()</code>, forma de excludere <code>{- … -}</code>, operatorul insensibil la ordine <code>PERMUTE</code>, precum și funcțiile de agregare și subinterogările în <code>DEFINE</code>, ambele respinse în prezent (o agregare calificată cu o variabilă ar avea nevoie și ea de istoricul potrivirii).
   </p>
 
   <dl class="transforms">
@@ -1584,28 +1593,28 @@
     <dd>Restrânge navigarea la rândurile potrivite ca o variabilă denumită, de ex. <code>LAST(B.price)</code>, <code>FIRST(B.price)</code>, <code>PREV(B.price)</code>, <code>NEXT(B.price)</code>.</dd>
 
     <dt>SEEK</dt>
-    <dd>Potrivirea poate începe oriunde în fereastră (spre deosebire de INITIAL).</dd>
-
-    <dt>AFTER MATCH SKIP TO etichetă</dt>
-    <dd>Salt la un rând etichetat.</dd>
+    <dd>Potrivirea poate începe la orice rând, de la rândul curent până la sfârșitul cadrului complet al ferestrei (spre deosebire de INITIAL).</dd>
 
     <dt>AFTER MATCH SKIP TO FIRST var</dt>
     <dd>Salt la primul rând potrivit ca variabila denumită.</dd>
 
-    <dt>AFTER MATCH SKIP TO LAST var</dt>
+    <dt>AFTER MATCH SKIP TO [LAST] var</dt>
     <dd>Salt la ultimul rând potrivit ca variabila denumită.</dd>
 
     <dt>Regex: {- -}</dt>
-    <dd>Excludere — elimină rândurile potrivite din ieșirea pe potrivire.</dd>
+    <dd>Excludere — elimină rândurile potrivite din ieșirea <code>ALL ROWS PER MATCH</code>. Acea opțiune nu se aplică ferestrelor (19075-5&nbsp;§6.3.3 (4)), așa că într-o fereastră sintaxa este permisă (§6.13), dar nu are nicio ieșire asupra căreia să acționeze.</dd>
 
     <dt>Regex: ()</dt>
     <dd>Tipar vid — potrivește secvența vidă.</dd>
 
     <dt>PERMUTE(...)</dt>
-    <dd>Potrivire insensibilă la ordine peste variabilele listate.</dd>
+    <dd>Potrivire insensibilă la ordine peste variabilele listate. Cuvântul-cheie este recunoscut și respins („PERMUTE is not supported”); <code>permute</code> rămâne utilizabil ca nume de variabilă de tipar.</dd>
 
     <dt>Funcții de agregare în DEFINE</dt>
-    <dd>Agregările precum <code>SUM</code>, <code>AVG</code>, <code>COUNT</code> nu sunt permise în predicatele <code>DEFINE</code>. Standardul le permite ca agregări curgătoare peste potrivirea parțială (evaluare pe rând împotriva rândurilor deja mapate la o variabilă), ceea ce depinde de același istoric de potrivire pe care îl necesită <code>MEASURES</code>/<code>CLASSIFIER()</code>.</dd>
+    <dd>Agregările precum <code>SUM</code>, <code>AVG</code>, <code>COUNT</code> nu sunt permise în predicatele <code>DEFINE</code>. Standardul le permite ca agregări curgătoare peste potrivirea parțială; o agregare calificată cu o variabilă, precum <code>AVG(B.Price)</code>, depinde de același istoric de potrivire pe care îl necesită <code>MEASURES</code>/<code>CLASSIFIER()</code>, în timp ce una necalificată acoperă toate rândurile potrivirii de până acum.</dd>
+
+    <dt>Subinterogări în DEFINE</dt>
+    <dd>Orice subinterogare din <code>DEFINE</code> este respinsă. Standardul permite una care nu efectuează recunoaștere de tipare de rânduri și nu referă nicio variabilă de tipar de rânduri; deocamdată, patch-ul respinge mai mult decât este necesar.</dd>
   </dl>
 
   <p>
@@ -1621,7 +1630,7 @@
   </p>
 
   <p>
-    Al treilea este un set de interdicții structurale pe care standardul le impune asupra R020 (19075-5&nbsp;§6.17): recunoașterea tiparelor de rânduri nu poate fi imbricată în interiorul altei recunoașteri de tipare de rânduri; <code>MEASURES</code> și <code>DEFINE</code> nu pot conține referințe externe; subinterogările din interiorul <code>MEASURES</code> sau <code>DEFINE</code> nu pot referi variabile de tipar de rânduri; iar RPR nu poate fi folosit într-o interogare recursivă.
+    Al treilea este un set de interdicții structurale pe care standardul le impune asupra R020 (19075-5&nbsp;§6.17): recunoașterea tiparelor de rânduri nu poate fi imbricată în interiorul altei recunoașteri de tipare de rânduri; <code>MEASURES</code> și <code>DEFINE</code> nu pot conține referințe externe; subinterogările din interiorul <code>MEASURES</code> sau <code>DEFINE</code> nu pot referi variabile de tipar de rânduri (patch-ul merge mai departe și respinge toate subinterogările din <code>DEFINE</code>, după cum s-a arătat mai sus); iar RPR nu poate fi folosit într-o interogare recursivă. Patch-ul aplică regula referințelor externe („cannot use outer query column in DEFINE clause”) și regula recursivității, pe aceasta din urmă pentru fiecare element al unei clauze <code>WITH RECURSIVE</code>. De asemenea, respinge funcțiile volatile și referințele la rândul întreg în <code>DEFINE</code>.
   </p>
 
   <p>
@@ -1629,7 +1638,7 @@
   </p>
 
   <div class="note">
-    <strong>Proveniență.</strong> Listele de caracteristici implementate și neimplementate din această secțiune reflectă starea curentă a seriei de patch-uri — concret <a href="https://postgr.es/m/20260502.140304.670813149418899420.ishii@postgresql.org" target="_blank" rel="noopener">v47</a> (2026-05-02).
+    <strong>Proveniență.</strong> Listele de caracteristici implementate și neimplementate din această secțiune reflectă starea curentă a seriei de patch-uri — concret <a href="https://postgr.es/m/20261117.181959.2095644820042588039.ishii@postgresql.org" target="_blank" rel="noopener">v55</a> (2026-11-17).
   </div>
 </section>
 
@@ -1638,7 +1647,7 @@
   <h2><span class="sec-num">§2.</span> Exemple — cum se execută efectiv</h2>
 
   <p>
-    Exemplele din această secțiune se construiesc incremental. Pornim de la motivul conceptual pentru care potrivirea de tipare de rânduri este cu adevărat diferită de potrivirea de tipare de text, apoi introducem cele patru funcții de navigare care fac condițiile <code>DEFINE</code> interesante și, în final, parcurgem trei trasee complete: o singură potrivire (mișcarea NFA), absorbția de context în cazul ușor și cazul în care absorbția devine nesigură.
+    Exemplele din această secțiune se construiesc incremental. Pornim de la motivul conceptual pentru care potrivirea de tipare de rânduri este cu adevărat diferită de potrivirea de tipare de text, apoi introducem cele patru funcții de navigare care fac condițiile <code>DEFINE</code> interesante și, în final, parcurgem cinci exemple rezolvate: o singură potrivire (mișcarea NFA), alternarea, absorbția de context în cazul ușor și două cazuri în care absorbția este dezactivată.
   </p>
 
   <p>
@@ -1745,13 +1754,13 @@
     <dd>Rândul aflat <em>n</em> rânduri înaintea rândului curent (implicit <em>n</em>&nbsp;=&nbsp;1). Folosit pentru comparații „azi vs. ieri”.</dd>
 
     <dt>NEXT(expr [, n])</dt>
-    <dd>Rândul aflat <em>n</em> rânduri după rândul curent. Privire înainte; rar în forma de fereastră, deoarece fereastra este monotonă.</dd>
+    <dd>Rândul aflat <em>n</em> rânduri după rândul curent (implicit <em>n</em>&nbsp;=&nbsp;1). Privire înainte; rar în forma de fereastră, deoarece fereastra este monotonă.</dd>
 
     <dt>FIRST(expr [, n])</dt>
-    <dd>Al <em>n</em>-lea rând potrivit al potrivirii curente, numărând de la început. „Comparație cu rândul care a început această potrivire.”</dd>
+    <dd>Rândul aflat <em>n</em> rânduri după primul rând al potrivirii curente (implicit <em>n</em>&nbsp;=&nbsp;0, chiar primul rând). „Comparație cu rândul care a început această potrivire.”</dd>
 
     <dt>LAST(expr [, n])</dt>
-    <dd>Al <em>n</em>-lea cel mai recent rând potrivit. „Comparație cu cel mai recent rând potrivit.”</dd>
+    <dd>Rândul aflat <em>n</em> rânduri înaintea ultimului rând potrivit (implicit <em>n</em>&nbsp;=&nbsp;0). În interiorul <code>DEFINE</code>, ultimul rând potrivit este rândul curent, așa că <code>LAST(price)</code> citește rândul curent.</dd>
   </dl>
 
   <p>
@@ -1760,25 +1769,25 @@
 
   <dl class="transforms">
     <dt>PREV(FIRST(expr [, n]) [, m])</dt>
-    <dd>Fă <em>m</em> rânduri înapoi de la al <em>n</em>-lea rând al potrivirii (implicit <em>m</em>&nbsp;=&nbsp;1). „Care a fost valoarea chiar înainte de începerea acestei potriviri?”</dd>
+    <dd>Fă <em>m</em> rânduri înapoi de la rândul pe care îl citește <code>FIRST(expr, n)</code> (implicit <em>n</em>&nbsp;=&nbsp;0, <em>m</em>&nbsp;=&nbsp;1). „Care a fost valoarea chiar înainte de începerea acestei potriviri?”</dd>
 
     <dt>NEXT(FIRST(expr [, n]) [, m])</dt>
-    <dd>Fă <em>m</em> rânduri înainte de la al <em>n</em>-lea rând al potrivirii. Ajunge mai departe în potrivire fără a depinde de rândul curent.</dd>
+    <dd>Fă <em>m</em> rânduri înainte de la rândul pe care îl citește <code>FIRST(expr, n)</code>. Ajunge mai departe în potrivire fără a depinde de rândul curent.</dd>
 
     <dt>PREV(LAST(expr [, n]) [, m])</dt>
-    <dd>Fă <em>m</em> rânduri înapoi de la al <em>n</em>-lea cel mai recent rând potrivit. „Comparație cu un rând puțin înaintea ultimei potriviri.”</dd>
+    <dd>Fă <em>m</em> rânduri înapoi de la rândul pe care îl citește <code>LAST(expr, n)</code>. „Comparație cu un rând puțin înaintea celui mai recent rând potrivit.”</dd>
 
     <dt>NEXT(LAST(expr [, n]) [, m])</dt>
-    <dd>Fă <em>m</em> rânduri înainte de la al <em>n</em>-lea cel mai recent rând potrivit.</dd>
+    <dd>Fă <em>m</em> rânduri înainte de la rândul pe care îl citește <code>LAST(expr, n)</code>.</dd>
   </dl>
 
   <p>
-    Două puncte practice merită menționate aici. În primul rând, navigarea poate fi <em>compusă</em>: <code>PREV(FIRST(price))</code> citește rândul imediat anterior începerii potrivirii, iar patch-ul susține acest lucru. În al doilea rând, navigarea are consecințe pentru optimizările executorului. <code>PREV</code> și <code>NEXT</code> sunt relative la rândul curent și sunt întotdeauna sigure; <code>FIRST</code> și variantele cu deplasament ale lui <code>LAST</code> sunt relative la limitele potrivirii, ceea ce interacționează cu absorbția de context și obligă planificatorul să mențină active anumite contexte pe care altminteri le-ar elimina. Mecanismul din spatele acestei interacțiuni este subiectul §2.6.
+    Două puncte practice merită menționate aici. În primul rând, navigarea poate fi <em>compusă</em>: <code>PREV(FIRST(price))</code> citește rândul imediat anterior începerii potrivirii, iar patch-ul susține acest lucru. În al doilea rând, navigarea are consecințe pentru optimizările executorului. <code>PREV</code> și <code>NEXT</code> simple sunt relative la rândul curent și sunt întotdeauna sigure; <code>FIRST</code> și variantele cu deplasament ale lui <code>LAST</code>, singure sau în interiorul unui <code>PREV</code>/<code>NEXT</code> compus, sunt relative la limitele potrivirii, ceea ce interacționează cu absorbția de context: planificatorul dezactivează atunci absorbția pentru întregul tipar. Mecanismul din spatele acestei interacțiuni este subiectul §2.6.
   </p>
 
   <h3>2.3 Exemplu rezolvat 1 — mișcarea NFA</h3>
 
-  <div class="goal"><strong>Obiectivul acestui exemplu</strong>Arată evoluția stării NFA rând cu rând pe un tipar simplu, fără absorbție. Nu sunt implicate optimizări; traseul este ceea ce ar face execuția fără niciuna dintre ele.</div>
+  <div class="goal"><strong>Obiectivul acestui exemplu</strong>Arată evoluția stării NFA rând cu rând pe un tipar simplu, fără absorbție. Traseul urmărește contextul început la rândul 0; contextele începute la rândurile 1–4 rulează alături de el și sunt eliminate de <code>SKIP PAST LAST ROW</code> odată ce potrivirea sa este înregistrată.</div>
 
   <pre class="code"><span class="kw">SELECT</span> company, tdate, price,
   <span class="fn">first_value</span>(price) <span class="kw">OVER</span> w <span class="kw">AS</span> start_price,
@@ -1813,15 +1822,15 @@
         <tr><td>0</td><td>100</td><td>START</td><td>Context nou. START se potrivește și iese imediat (max=1); starea avansează la UP+.</td></tr>
         <tr><td>1</td><td>110</td><td>START, UP</td><td>UP se potrivește. Avansul se bifurcă: o stare buclează la UP, alta iese către DOWN+.</td></tr>
         <tr><td>2</td><td>120</td><td>START, UP</td><td>UP se potrivește în starea care buclează și se bifurcă din nou. Starea DOWN de la rândul 1 moare (120 ≮ 110).</td></tr>
-        <tr><td>3</td><td>115</td><td>START, DOWN</td><td>UP eșuează pe starea care buclează și moare. Starea DOWN de la rândul 2 se potrivește. Singura stare activă.</td></tr>
-        <tr><td>4</td><td>108</td><td>START, DOWN</td><td>DOWN se potrivește. Avansul se bifurcă: bucla la DOWN și ieșirea către #FIN — starea FIN este un <em>candidat de potrivire</em> peste rândurile 0–4.</td></tr>
-        <tr><td>5</td><td>130</td><td>START, UP</td><td>Starea DOWN care buclează eșuează (130 ≮ 108). Fără altă stare activă, candidatul FIN este finalizat ca potrivire. Un context nou începe la rândul 5 și avansează la UP+, dar nu vede niciodată un DOWN înainte de sfârșitul partiției.</td></tr>
+        <tr><td>3</td><td>115</td><td>START, DOWN</td><td>UP eșuează pe starea care buclează și moare. Starea DOWN de la rândul 2 se potrivește. Avansul se bifurcă: bucla la DOWN și ieșirea către #FIN — se înregistrează un <em>candidat de potrivire</em> peste rândurile 0–3.</td></tr>
+        <tr><td>4</td><td>108</td><td>START, DOWN</td><td>DOWN se potrivește pe starea care buclează și se bifurcă din nou; noul candidat FIN peste rândurile 0–4 îl înlocuiește pe cel mai scurt.</td></tr>
+        <tr><td>5</td><td>130</td><td>START, UP</td><td>Starea DOWN care buclează eșuează (130 ≮ 108). Fără nicio stare activă rămasă în acest context, candidatul înregistrat (rândurile 0–4) este finalizat ca potrivire. Următoarea încercare începe la rândul 5; START se potrivește, dar partiția se termină înainte de vreun UP.</td></tr>
       </tbody>
     </table>
   </div>
 
   <p>
-    Punctul-cheie: la rândul 3, rândul satisface atât <code>START</code> (mereu adevărat), cât și <code>DOWN</code>, dar singura stare care a supraviețuit rândului 2 este pe ramura de ieșire DOWN, așa că se ia doar tranziția <code>UP → DOWN</code>. Natura multi-stare din §2.1 este vizibilă ca evantai la fiecare potrivire UP (starea ar putea rămâne la <code>UP+</code> <em>sau</em> avansa către <code>DOWN+</code>). Preferința greedy este „buclează din nou înainte de ieșire”, așa că, sub suficiente date, ramurile care buclează ar extinde potrivirea mai mult; aici DOWN-ul care buclează moare la rândul 5 (130 ≮ 108), iar candidatul FIN anterior (rândurile 0–4) — produs când DOWN a ieșit la rândul 4 — este finalizat ca potrivirea.
+    Punctul-cheie: la rândul 3, rândul satisface atât <code>START</code> (mereu adevărat), cât și <code>DOWN</code>, dar <code>START</code> contează doar pentru un context care începe la rândul 3; în acest context, starea UP care buclează moare și avansează doar starea care așteaptă la DOWN+. Natura multi-stare din §2.1 este vizibilă ca evantai la fiecare potrivire UP (starea ar putea rămâne la <code>UP+</code> <em>sau</em> avansa către <code>DOWN+</code>). Preferința greedy este „buclează din nou înainte de ieșire”, așa că, sub suficiente date, ramurile care buclează ar extinde potrivirea mai mult; aici DOWN-ul care buclează moare la rândul 5 (130 ≮ 108), iar ultimul candidat FIN (rândurile 0–4) — produs când DOWN a ieșit la rândul 4, înlocuind candidatul de la rândul 3 — este finalizat ca potrivire.
   </p>
 
   <p>
@@ -1853,7 +1862,7 @@
   <div class="goal"><strong>Obiectivul acestui exemplu</strong>Arată cum un singur context poartă mai multe stări paralele când un rând satisface mai mult de o alternativă — și cum standardul tranșează egalitățile.</div>
 
   <p>
-    Forma <code>(A | B)</code> oferă potrivitorului o alegere: la orice rând, cele două alternative sunt testate independent, iar oricâte dintre ele se pot potrivi. Aici natura multi-stare din §2.1 devine vizibilă în interiorul unui singur context — nu între contexte (asta este absorbție), ci de-a lungul ramurilor paralele pe care executorul le explorează în pas.
+    Forma <code>(A | B)</code> oferă potrivitorului o alegere: la orice rând, cele două alternative sunt testate independent, iar oricâte dintre ele se pot potrivi. Aici natura multi-stare din §2.1 devine vizibilă în interiorul unui singur context — nu între contexte (asta este absorbție), ci de-a lungul ramurilor paralele pe care executorul le explorează în ordinea tiparului, ramura anterioară întâi.
   </p>
 
   <pre class="code"><span class="rpr">PATTERN</span> ((UP | HIGH) DONE)
@@ -1863,7 +1872,7 @@
   DONE <span class="kw">AS</span> volume <span class="op">&gt;</span> <span class="op">1000</span></pre>
 
   <p>
-    Imaginați-vă un rând în care prețul a și crescut <em>și</em> a depășit $100 — atât <code>UP</code>, cât și <code>HIGH</code> sunt adevărate. Fiecare alternativă naște propria stare: una mergând pe ramura <code>UP</code>, una pe ramura <code>HIGH</code>. Acestea avansează în paralel până când <code>DONE</code> le rezolvă.
+    Imaginați-vă un rând în care prețul a și crescut <em>și</em> a depășit $100 — atât <code>UP</code>, cât și <code>HIGH</code> sunt adevărate. Fiecare alternativă naște propria stare: una mergând pe ramura <code>UP</code>, una pe ramura <code>HIGH</code>. Ambele avansează apoi la <code>DONE</code>, unde se întâlnesc.
   </p>
 
   <div class="table-wrap">
@@ -1872,14 +1881,14 @@
         <tr><th>Rând</th><th>Variabile adevărate</th><th>Stări active</th></tr>
       </thead>
       <tbody>
-        <tr><td>R</td><td>UP, HIGH</td><td>Starea A pe ramura UP, Starea B pe ramura HIGH — ambele la „următor: DONE”</td></tr>
-        <tr><td>R+1</td><td>DONE</td><td>Ambele stări ajung la #FIN la același rând</td></tr>
+        <tr><td>R</td><td>UP, HIGH</td><td>Starea A (ramura UP) și Starea B (ramura HIGH) avansează ambele la DONE cu aceleași contoare; B este un duplicat al lui A și este eliminată</td></tr>
+        <tr><td>R+1</td><td>DONE</td><td>Starea A potrivește DONE și ajunge la #FIN</td></tr>
       </tbody>
     </table>
   </div>
 
   <p>
-    Ambele ramuri produc o potrivire de aceeași lungime peste aceleași rânduri, lăsând potrivitorul cu două căi candidate — una etichetată <code>UP, DONE</code> și una etichetată <code>HIGH, DONE</code>. Standardul rezolvă acest lucru prin <strong>ordinea lexicală</strong>: dintre alternativele scrise în <code>(UP | HIGH)</code>, câștigă cea scrisă prima, indiferent de lungimea potrivirii. Deoarece <code>UP</code> apare înaintea lui <code>HIGH</code>, calea supraviețuitoare este <code>UP, DONE</code>.
+    În termenii standardului, ambele ramuri produc o potrivire de aceeași lungime peste aceleași rânduri, rezultând două căi candidate — una etichetată <code>UP, DONE</code> și una etichetată <code>HIGH, DONE</code>. Standardul rezolvă acest lucru prin <strong>ordinea lexicală</strong>: dintre alternativele scrise în <code>(UP | HIGH)</code>, câștigă cea scrisă prima, indiferent de lungimea potrivirii. Deoarece <code>UP</code> apare înaintea lui <code>HIGH</code>, calea supraviețuitoare este <code>UP, DONE</code>. Executorul aplică acest lucru la rândul R, nu la FIN: adaugă mai întâi starea de pe ramura UP, astfel încât <code>nfa_append_state_unique()</code> o păstrează și elimină starea identică de pe ramura HIGH.
   </p>
 
   <p>
@@ -1888,7 +1897,7 @@
 
   <h3>2.5 Exemplu rezolvat 3 — absorbție de context (aceeași soartă)</h3>
 
-  <div class="goal"><strong>Obiectivul acestui exemplu</strong>Arată de ce memoria naivă O(n²) devine O(1) sub absorbție.</div>
+  <div class="goal"><strong>Obiectivul acestui exemplu</strong>Arată de ce munca totală naivă O(n²) asupra stărilor devine O(n) sub absorbție, cu O(1) contexte active.</div>
 
   <p>
     Cel mai simplu tipar care exhibă absorbție este <code>PATTERN (A+)</code> cu <code>DEFINE A AS TRUE</code>. Fiecare rând se potrivește cu <code>A</code>, iar standardul impune ca potrivitorul să considere fiecare rând drept un posibil început de potrivire. Naiv, acest lucru înseamnă N contexte pentru o partiție de N rânduri. Să luăm o partiție de cinci rânduri (orice date — predicatul este constant adevărat):
@@ -1909,7 +1918,7 @@
     </table>
   </div>
 
-  <p>Memoria crește de la O(n) la <strong>O(1)</strong>. Regula de absorbție care justifică eliminarea este directă când cuantificatorul este nemărginit:</p>
+  <p>Contextele active scad de la O(n) la <strong>O(1)</strong>, astfel încât totalul pe partiție scade de la O(n²) la O(n). Regula de absorbție care justifică eliminarea este directă când cuantificatorul este nemărginit:</p>
 
   <div class="note">
     <strong>Regula de absorbție.</strong> Două contexte a căror stare activă se află la același element de tipar, unde contextul mai vechi are un contor ≥ cu cel mai nou, au <em>viitoare identice</em> sub un cuantificator nemărginit. Contextul mai nou poate fi eliminat; orice potrivire ar găsi în cele din urmă, contextul mai vechi va găsi una mai lungă sau egală.
@@ -1954,7 +1963,7 @@
 
   <h3>2.6 Exemplu rezolvat 4 — când absorbția devine nesigură</h3>
 
-  <div class="goal"><strong>Obiectivul acestui exemplu</strong>Arată ce se schimbă când <code>DEFINE</code> face referire la <code>FIRST</code> — regula de absorbție nu mai este valabilă, iar execuția trebuie să mențină contextele active.</div>
+  <div class="goal"><strong>Obiectivul acestui exemplu</strong>Arată ce se schimbă când <code>DEFINE</code> face referire la <code>FIRST</code> — regula de absorbție nu mai este valabilă, iar planificatorul dezactivează absorbția pentru tipar.</div>
 
   <p>
     Să presupunem că un analist dorește să găsească zile de tranzacționare consecutive în care o acțiune a rămas în interval de zece dolari față de ziua în care a început rularea — un fel de fereastră de consolidare. Tiparul și <code>DEFINE</code> arată astfel:
@@ -1988,11 +1997,11 @@
 
   <div class="fate fate-diff">
     <strong>Sortiri diferite</strong>
-    C1 moare miercuri cu o rulare de două zile (Lun–Mar); C2 continuă să ruleze până vineri. Aceleași prețuri, aceeași formă a întrebării — dar plafoane diferite derivate din propriile începuturi de potrivire. În exact aceeași zi, cele două contexte au ajuns la concluzii opuse.
+    C1 moare miercuri cu o rulare de două zile (Lun–Mar); C2, de unul singur, ar continua să ruleze până vineri. Aceleași prețuri, aceeași formă a întrebării — dar plafoane diferite derivate din propriile începuturi de potrivire. În exact aceeași zi, cele două contexte au ajuns la concluzii opuse.
   </div>
 
   <p>
-    Sub absorbție, C2 ar fi fost contopit în C1 marți — contextul contopit păstrează doar un singur plafon, astfel încât perspectiva distinctă a lui C2 (plafon $118, rularea de patru zile care se termină abia sâmbătă) nu mai este recuperabilă din starea internă. C2 trebuie să rămână activ deoarece este un candidat independent de potrivire de care execuția poate avea încă nevoie: odată ce potrivirea lui C1 se termină miercuri, următoarea încercare trebuie să continue de la un C2 încă în rulare, în loc să înceapă de la zero. Ori de câte ori un predicat DEFINE poartă dependență de începutul potrivirii, planificatorul dezactivează preemptiv absorbția.
+    Sub absorbție, C2 ar fi fost contopit în C1 marți — contextul contopit păstrează doar plafonul lui C1 ($110), astfel încât perspectiva distinctă a lui C2 (plafon $118, o rulare de patru zile până vineri) nu este acoperită de viitorul lui C1. În această săptămână anume, ieșirea se întâmplă să nu se schimbe: C1 înregistrează Lun–Mar, C2 a început în interiorul acelei potriviri și este eliminat de <code>SKIP PAST LAST ROW</code>, iar următoarea încercare începe miercuri cu propriul plafon ($122) și potrivește Mie–Vin. În general însă, rezultatul DEFINE al unui context anterior nu îl mai subsumează pe cel al unuia ulterior, așa că comparația de contoare pe care se bazează absorbția este invalidă. Ori de câte ori un predicat DEFINE poartă dependență de începutul potrivirii, planificatorul dezactivează, prin urmare, preemptiv absorbția.
   </p>
 
   <p>
@@ -2000,7 +2009,7 @@
   </p>
 
   <p>
-    Tabelul de dependențe din panoul dreapta jos al posterului („② Navigare”) rezumă care forme de navigare creează dependență de începutul potrivirii:
+    Tabelul de mai jos extinde panoul dreapta jos al posterului („② Navigare”) cu formele compuse și rezumă care forme de navigare creează dependență de începutul potrivirii:
   </p>
 
   <div class="table-wrap">
@@ -2013,24 +2022,27 @@
         <tr><td>LAST (fără deplasament)</td><td>niciuna</td><td>da</td></tr>
         <tr><td>LAST cu deplasament</td><td>verificare a limitei</td><td>nu</td></tr>
         <tr><td>FIRST (oricare)</td><td>directă</td><td>nu</td></tr>
+        <tr><td>Compus (FIRST interior)</td><td>directă</td><td>nu</td></tr>
+        <tr><td>Compus (LAST interior, fără deplasament)</td><td>niciuna</td><td>da</td></tr>
+        <tr><td>Compus (LAST interior cu deplasament)</td><td>verificare a limitei</td><td>nu</td></tr>
       </tbody>
     </table>
   </div>
 
   <p>
-    Cele două exemple din §2.5 și §2.6 se reduc la o singură regulă. <strong>Aceeași soartă este ceea ce face absorbția sigură</strong>: dacă fiecare context la același element de tipar va calcula același răspuns pentru fiecare predicat viitor, trebuie păstrat doar cel mai vechi. <strong>Sortile diferite fac absorbția nesigură</strong>: imediat ce predicatele se ramifică pe starea privată a contextului — ceea ce fac exact <code>FIRST</code> și <code>LAST</code> cu deplasament — fiecare context activ reprezintă un viitor pe care niciun alt context nu îl poate recupera, iar eliminarea oricăruia dintre ele riscă să producă un răspuns greșit.
+    Cele două exemple din §2.5 și §2.6 se reduc la o singură regulă. <strong>Aceeași soartă este ceea ce face absorbția sigură</strong>: dacă fiecare context la același element de tipar va calcula același răspuns pentru fiecare predicat viitor, trebuie păstrat doar cel mai vechi. <strong>Sorțile diferite fac absorbția nesigură</strong>: imediat ce predicatele se ramifică pe starea privată a contextului — ceea ce fac exact <code>FIRST</code> și <code>LAST</code> cu deplasament — fiecare context activ reprezintă un viitor pe care niciun alt context nu este garantat să îl acopere, așa că eliminarea unuia nu mai poate fi demonstrată ca sigură.
   </p>
 
   <p>
-    Planificatorul detectează această distincție la momentul compilării și decide per context dacă absorbția se aplică. Acesta este și motivul pentru care benchmark-ul posterului din panoul ③ rămâne liniar atât în cazurile de succes, cât și în cele de eșec: când absorbția este sigură, execuția colapsează contextele, iar când nu este, planificatorul acceptă costul multi-context în loc să riște un răspuns greșit.
+    Planificatorul detectează această distincție la momentul compilării și activează sau dezactivează absorbția pentru întregul tipar; când este dezactivată, execuția plătește costul multi-context. Benchmark-ul posterului din panoul ③ nu folosește <code>FIRST</code>, așa că absorbția rămâne activă, motiv pentru care PostgreSQL rămâne liniar atât în cazurile de succes, cât și în cele de eșec.
   </p>
 
   <p>
-    Cifrele din benchmark de pe poster sunt același algoritm desfășurat la scară. Pe tiparul de succes <code>(A+ B+ C+ D)</code>, atât PostgreSQL, cât și Trino scalează O(n) odată ce o potrivire este confirmată, iar avansul PostgreSQL — aproximativ 16× până la 33× — este în mare parte decalajul JVM.
+    Cifrele din benchmark de pe poster sunt același algoritm desfășurat la scară. Pe tiparul de succes <code>(A+ B+ C+ D)</code>, atât PostgreSQL, cât și Trino scalează aproximativ O(n) odată ce o potrivire este confirmată, iar PostgreSQL conduce cu aproximativ 16× până la 33× (cifrele Trino exclud deja pornirea JVM).
   </p>
 
   <p>
-    Pe tiparul de eșec <code>(A+ B+ C+ E)</code>, Trino nu are absorbție și se degradează la O(n²) urmărind fiecare potențial început de potrivire; la 100.000 de rânduri durează peste cinci ore, în timp ce PostgreSQL termină în 92 ms, o accelerare de aproximativ <strong>217.000×</strong>.
+    Pe tiparul de eșec <code>(A+ B+ C+ E)</code>, Trino, căruia pare să-i lipsească absorbția, urmărește fiecare potențial început de potrivire și se degradează chiar mai rapid decât O(n²) (un timp de aproximativ 56× mai mare pentru de 5× mai multe rânduri); la 100.000 de rânduri durează peste cinci ore, în timp ce PostgreSQL termină în 92 ms, o accelerare de aproximativ <strong>217.000×</strong>.
   </p>
 
   <p>
@@ -2086,7 +2098,7 @@
   </p>
 
   <p>
-    Punând §2.6 și §2.7 alături, obținem imaginea completă a momentului în care absorbția eșuează:
+    Punând §2.6 și §2.7 alături, obținem cele două moduri în care semantica unei interogări exclude absorbția:
   </p>
 
   <div class="failure-cards">
@@ -2103,7 +2115,7 @@
   </div>
 
   <p>
-    Oricare dintre condiții este suficientă pentru a dezactiva absorbția pentru contextele afectate. Când niciuna nu este în vigoare — implicitul <code>AFTER MATCH SKIP PAST LAST ROW</code> cu condiții <code>DEFINE</code> care folosesc doar <code>PREV</code>, <code>NEXT</code> sau <code>LAST</code> simplu — execuția se reduce la un singur context per poziție de tipar și rămâne liniară până la capăt.
+    Oricare dintre condiții este suficientă pentru a dezactiva absorbția pentru întregul tipar, la fel și un cadru care nu se termină la <code>UNBOUNDED FOLLOWING</code>. Când niciuna nu este în vigoare — implicitul <code>AFTER MATCH SKIP PAST LAST ROW</code>, un sfârșit de cadru nemărginit și condiții <code>DEFINE</code> care folosesc doar <code>PREV</code>, <code>NEXT</code> sau <code>LAST</code> simplu — absorbția este activată, dar doar pentru stările din regiunea absorbabilă a tiparului: o variabilă greedy nemărginită aflată la început, precum <code>A+</code> sau <code>A*</code>, un grup de lungime fixă cu un cuantificator greedy nemărginit, precum <code>(A B)+</code>, un grup greedy al cărui corp începe cu una dintre acestea, precum <code>(A+ B)+</code> sau <code>(A+ B){2}</code>, ori ramuri de alternare construite din acestea; un grup reticent descalifică întregul său subarbore. Acolo unde acest lucru este valabil, ca pentru <code>A+</code> din §2.5, execuția se reduce la un singur context și rămâne liniară; <code>START UP+ DOWN+</code> din §2.3 nu primește deloc o regiune absorbabilă.
   </p>
 </section>
 
@@ -2112,7 +2124,7 @@
   <h2><span class="sec-num">§3.</span> Proiectare — de la parser la executor</h2>
 
   <p>
-    Row Pattern Recognition este implementat ca trei etape care își transmit munca prin forme intermediare bine definite. Parserul transformă textul SQL într-un arbore de tipare și o listă de predicate DEFINE; planificatorul compilează arborele într-un tablou plat de elemente de tipar și decide care dintre ele pot participa la absorbția de context; executorul rulează tabloul împotriva partiției rând cu rând într-o buclă în trei faze. Fiecare etapă are propria sa formă de date, iar cea mai mare parte a ingeniozității de proiectare se află la limite: un NFA plat care încape în cache, un model de navigare care refolosește un singur slot de tuplu în loc să materializeze unul per referință și o regulă de absorbție care transformă memoria O(n²) în O(n).
+    Row Pattern Recognition este implementat ca trei etape care își transmit munca prin forme intermediare bine definite. Parserul transformă textul SQL într-un arbore de tipare și o listă de predicate DEFINE; planificatorul compilează arborele într-un tablou plat de elemente de tipar și decide care dintre ele pot participa la absorbția de context; executorul rulează tabloul împotriva partiției rând cu rând într-o buclă în trei faze. Fiecare etapă are propria sa formă de date, iar cea mai mare parte a ingeniozității de proiectare se află la limite: un NFA plat care încape în cache, un model de navigare care refolosește un singur slot de tuplu în loc să materializeze unul per referință și o regulă de absorbție care transformă munca O(n²) în O(n).
   </p>
 
   <pre class="flat">text SQL
@@ -2145,7 +2157,7 @@ rezultatul potrivirii:
   <h3>3.1 Parser — construirea arborelui de tipare</h3>
 
   <p>
-    Parserul recunoaște recunoașterea de tipare prin prezența unei clauze <code>PATTERN</code> în interiorul unei specificații de fereastră. Prima sa sarcină este validarea cadrului, deoarece RPR impune constrângeri pe care interogările obișnuite de fereastră nu le impun: modul cadrului trebuie să fie <code>ROWS</code> (nu <code>RANGE</code> sau <code>GROUPS</code>), limita de început trebuie să fie <code>CURRENT ROW</code>, iar opțiunile <code>EXCLUDE</code> sunt interzise. Acestea sunt verificări de conformitate, nu optimizări — noțiunea de cadru a RPR este <em>intervalul potrivirii</em>, iar standardul nu prevede umplerea sa cu nimic altceva decât rândurile potrivite.
+    Parserul recunoaște recunoașterea de tipare prin prezența unei clauze <code>PATTERN</code> în interiorul unei specificații de fereastră. Prima sa sarcină este validarea cadrului, deoarece RPR impune constrângeri pe care interogările obișnuite de fereastră nu le impun: modul cadrului trebuie să fie <code>ROWS</code> (nu <code>RANGE</code> sau <code>GROUPS</code>), limita de început trebuie să fie <code>CURRENT ROW</code>, limita de sfârșit trebuie să fie <code>UNBOUNDED FOLLOWING</code> sau un <em>deplasament</em> pozitiv <code>FOLLOWING</code> (deci și un cadru implicit este respins), iar opțiunile <code>EXCLUDE</code> altele decât <code>EXCLUDE NO OTHERS</code> sunt interzise. Acestea sunt verificări de conformitate, nu optimizări — noțiunea de cadru a RPR este <em>intervalul potrivirii</em>, iar standardul nu prevede umplerea sa cu nimic altceva decât rândurile potrivite.
   </p>
 
   <p>
@@ -2168,7 +2180,7 @@ rezultatul potrivirii:
   </div>
 
   <p>
-    Fiecare predicat <code>DEFINE</code> este apoi verificat de tipuri împotriva coloanelor partiției și constrâns la o expresie booleană. Două lucruri practice se întâmplă ca parte a acestui proces. În primul rând, fiecare coloană referită de un predicat DEFINE este înregistrată ca parte a cerințelor de ieșire ale interogării, astfel încât planificatorul propagă acele coloane mai departe către etapa de executor, chiar dacă interogarea înconjurătoare nu le selectează — fără asta, execuția nu ar avea nimic împotriva căruia să evalueze. În al doilea rând, variabilele care apar în <code>PATTERN</code>, dar niciodată în <code>DEFINE</code>, sunt implicit adevărate: se potrivesc cu fiecare rând.
+    Fiecare predicat <code>DEFINE</code> este apoi verificat de tipuri împotriva coloanelor partiției și constrâns la o expresie booleană. Două lucruri practice decurg de aici. În primul rând, analiza de parsare nu adaugă nimic în lista țintă a interogării pentru DEFINE; în schimb, planificatorul marchează ca necesară fiecare coloană referită de un predicat DEFINE, așa cum face pentru <code>HAVING</code>, și propagă acele coloane mai departe către etapa de executor, chiar dacă interogarea înconjurătoare nu le selectează — fără asta, execuția nu ar avea nimic împotriva căruia să evalueze. În al doilea rând, variabilele care apar în <code>PATTERN</code>, dar niciodată în <code>DEFINE</code>, sunt implicit adevărate: se potrivesc cu fiecare rând.
   </p>
 
   <h3>3.2 Compilare — de la AST la NFA plat</h3>
@@ -2193,7 +2205,7 @@ rezultatul potrivirii:
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Optimizarea AST</h4>
 
   <p>
-    Optimizarea aduce beneficii de două ori: o dată în numărul static de elemente al tabloului plat și din nou în fiecare rând procesat la runtime. Fiecare transformare reduce spațiul de stări pe care execuția trebuie să îl enumere. Optimizatorul aplică opt reguli de rescriere în succesiune până când AST-ul încetează să se schimbe:
+    Optimizarea aduce beneficii de două ori: o dată în numărul static de elemente al tabloului plat și din nou în fiecare rând procesat la runtime. Fiecare transformare reduce spațiul de stări pe care execuția trebuie să îl enumere. Optimizatorul aplică nouă reguli de rescriere într-o singură trecere de jos în sus (în cadrul unei secvențe, contopirea grupurilor rulează încă o dată, deoarece contopirile anterioare pot aduce două grupuri identice unul lângă altul):
   </p>
 
   <dl class="transforms">
@@ -2212,7 +2224,7 @@ rezultatul potrivirii:
     <dt>Contopirea ALT consecutive</dt>
     <dd><code>(A | B) (A | B) (A | B)</code> → <code>(A | B){3}</code></dd>
 
-    <dt>Absorbția prefixului/sufixului</dt>
+    <dt>Contopirea prefixului/sufixului</dt>
     <dd><code>A B (A B)+</code> → <code>(A B){2,∞}</code></dd>
 
     <dt>Aplatizare ALT și dedup</dt>
@@ -2232,20 +2244,23 @@ rezultatul potrivirii:
       <code>SEQ(A)</code> → <code>A</code><br>
       <code>(A){1,1}</code> → <code>A</code>
     </dd>
+
+    <dt>Normalizarea reticenței</dt>
+    <dd><code>A{2}?</code> → <code>A{2}</code> (reticența este eliminată oriunde min = max)</dd>
   </dl>
 
   <p>
-    Înmulțirea cuantificatorilor este singura transformare care necesită o verificare de siguranță: optimizatorul colapsează doar în trei cazuri sigure — ambii cuantificatori nemărginiți (<code>(A+)+</code> → <code>A+</code>), exterior exact (<code>(A{2,3}){5}</code> → <code>A{10,15}</code>) sau copilul trivial <code>{1,1}</code> (<code>(A){2,5}</code> → <code>A{2,5}</code>). Alte combinații pot introduce goluri pe care forma plată le-ar pierde — de ex., <code>(A{2}){2,3}</code> acceptă doar <code>{4, 6}</code>, dar un <code>A{4,6}</code> naiv ar accepta și <code>5</code> — așa că optimizatorul le lasă intacte.
+    Înmulțirea cuantificatorilor colapsează doar când contoarele realizabile formează un singur interval contiguu, iar potrivirea preferată nu se mută: un exterior exact (<code>(A{2,3}){5}</code> → <code>A{10,15}</code>), un copil cu min 0 sau intervale ale copilului care se ating, cu un min al copilului de cel mult 1 sau un max al copilului nemărginit (<code>(A+)+</code> → <code>A+</code>, <code>(A{1,3}){2,4}</code> → <code>A{2,12}</code>), unde un exterior cu min 0 necesită și un min al copilului de cel mult 1 (<code>(A{2,})*</code> rămâne, deoarece <code>A*</code> ar accepta un singur rând). Un copil de tip grup al cărui propriu cuantificator nu este exact trebuie mai întâi să aibă un corp de lungime fixă, astfel încât <code>((A | B B){1,2}){2}</code> rămâne intact chiar și sub un exterior exact. Alte combinații pot introduce goluri pe care forma plată le-ar pierde — de ex., <code>(A{2}){2,3}</code> acceptă doar <code>{4, 6}</code>, dar un <code>A{4,6}</code> naiv ar accepta și <code>5</code> — sau pot deplasa potrivirea preferată (<code>(A{2,3}){1,2}</code> preferă trei rânduri, acolo unde <code>A{2,6}</code> ia patru), așa că optimizatorul le lasă intacte. Nu este singura rescriere condiționată: contopirea grupurilor și contopirea sufixului necesită un corp care consumă un număr fix de rânduri, contopirea prefixului refuză un grup cu min 0, max finit și conținut nullable, nodurile reticente nu sunt nici contopite, nici înmulțite (<code>(A+?)+</code> rămâne), iar o rescriere a cărei nouă limită ar produce overflow este refuzată.
   </p>
 
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Forma elementului</h4>
 
   <p>
-    Fiecare element al tabloului plat reprezintă o singură poziție în tipar. Există cinci tipuri logice: o <strong>referință de variabilă</strong> (singurul tip care consumă un rând); marcatoare de <strong>început de grup</strong> și <strong>sfârșit de grup</strong>, care deschid și închid un sub-tipar pus între paranteze; un <strong>marcator de alternare</strong>, care conduce o listă de ramuri; și un <strong>marcator de încheiere</strong> la sfârșitul tiparului.
+    Fiecare element al tabloului plat reprezintă o singură poziție în tipar. Există șase tipuri logice: o <strong>referință de variabilă</strong> (singurul tip care consumă un rând); marcatoare de <strong>început de grup</strong> și <strong>sfârșit de grup</strong>, care deschid și închid un sub-tipar pus între paranteze; un <strong>marcator de alternare</strong>, care conduce o listă de ramuri; un <strong>separator de ramură</strong> care încheie fiecare ramură; și un <strong>marcator de încheiere</strong> la sfârșitul tiparului.
   </p>
 
   <p>
-    Fiecare element poartă, de asemenea, o adâncime (nivelul său de imbricare în grup), cuantificatorul (un contor min și max de repetare, posibil infinit) și doi pointeri de tranziție — <em>next</em>, „unde să mergem după ce consumăm acest element”, și <em>jump</em>, „unde să sărim” (folosit de alternare pentru a înlănțui ramuri, de începutul de grup pentru a ocoli corpul când cuantificatorul permite zero și de sfârșitul de grup pentru a bucla înapoi la corp).
+    Fiecare element poartă, de asemenea, o adâncime (nivelul său de imbricare în grup), cuantificatorul (un contor min și max de repetare, posibil infinit) și doi pointeri de tranziție — <em>next</em>, „unde să mergem după ce consumăm acest element”, și <em>jump</em>, „unde să sărim” (folosit de marcatorul de alternare și de separatorii de ramură pentru a înlănțui ramuri, de începutul de grup pentru a-și numi propriul sfârșit de grup — un grup al cărui cuantificator permite zero este sărit prin <em>next</em>-ul acelui sfârșit — și de sfârșitul de grup pentru a bucla înapoi la corp).
   </p>
 
   <p>
@@ -2255,9 +2270,9 @@ rezultatul potrivirii:
   <pre class="flat">PATTERN ((A B)+) se compilează la:
 
 [0] BEGIN  depth 0  quant 1..∞
-    next → 1  jump → 4
-    (deschide grupul; jump sare
-     la FIN când min = 0)
+    next → 1  jump → 3
+    (deschide grupul; jump numește
+     propriul END)
 
 [1] A      depth 1  quant 1..1
     next → 2
@@ -2272,13 +2287,13 @@ rezultatul potrivirii:
 [4] FIN    tipar complet</pre>
 
   <p>
-    Tiparul se citește de la stânga la dreapta prin <em>next</em>, cu <em>jump</em> tratând muchiile non-liniare. La idx 3, <em>jump</em>-ul lui END trimite înapoi la idx 1, prin care buclează cuantificatorul exterior nemărginit; la idx 0, <em>jump</em>-ul lui BEGIN ar sări peste END la idx 4 dacă grupul ar fi opțional. Execuția nu trebuie să construiască vreodată un graf la runtime — pur și simplu urmează acești doi pointeri în timp ce parcurge tabloul.
+    Tiparul se citește de la stânga la dreapta prin <em>next</em>, cu <em>jump</em> tratând muchiile non-liniare. La idx 3, <em>jump</em>-ul lui END trimite înapoi la idx 1, prin care buclează cuantificatorul exterior nemărginit; la idx 0, <em>jump</em>-ul lui BEGIN își numește END-ul de la idx 3, iar dacă grupul ar fi opțional, saltul ar ieși prin <em>next</em>-ul acelui END către idx 4, fără a ajunge la END. Execuția nu trebuie să construiască vreodată un graf la runtime — pur și simplu urmează acești doi pointeri în timp ce parcurge tabloul.
   </p>
 
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Atribute per element</h4>
 
   <p>
-    Dincolo de formă, fiecare element poartă patru atribute logice care direcționează comportamentul execuției în acea poziție:
+    Dincolo de formă, fiecare element poartă cinci atribute logice care direcționează comportamentul execuției în acea poziție:
   </p>
 
   <dl class="transforms">
@@ -2286,7 +2301,10 @@ rezultatul potrivirii:
     <dd>Inversează ordinea expansiunii cuantificatorului. Cuantificatorii greedy încearcă „buclează din nou” înainte de „ieșire”; cei reticenți încearcă mai întâi „ieșirea”. Purtat de variabilă pentru <code>A+?</code>; purtat de BEGIN și END ale grupului pentru <code>((…)+?)</code>.</dd>
 
     <dt>Buclabil-vid</dt>
-    <dd>Setat pe sfârșiturile de grup al căror corp este nullable (<code>(A?)*</code>, <code>(A? B?)+</code>, <code>(A | B*)</code>). Spune execuției să adauge o ieșire de avans rapid alături de bucla normală înapoi, astfel încât garda de ciclu să nu omoare potriviri legitime în grupuri care pot produce iterații vide.</dd>
+    <dd>Setat pe sfârșiturile de grup al căror corp este nullable (<code>(A? B?)+</code>, <code>(A | B*)+</code>; <code>(A?)*</code> este mai întâi înmulțit în <code>A*</code> și nu lasă niciun sfârșit de grup). Spune execuției să adauge o ieșire de avans rapid alături de bucla normală înapoi sub min, astfel încât garda de ciclu să nu omoare potriviri legitime în grupuri care pot produce iterații vide.</dd>
+
+    <dt>Vid-preferat</dt>
+    <dd>Setat pe sfârșiturile de grup al căror corp preferă potrivirea vidă, ca în <code>(A?? B??){2}</code>. Ordonează ieșirea de avans rapid înaintea buclei înapoi sub min, acolo unde propria lăcomie a grupului nu spune nimic.</dd>
 
     <dt>În-regiune-absorbabilă</dt>
     <dd>Marchează fiecare element care se află <em>în interiorul</em> unei regiuni eligibile pentru absorbție — folosit de execuție pentru a urmări dacă starea curentă este încă în teritoriu sigur.</dd>
@@ -2312,12 +2330,12 @@ rezultatul potrivirii:
       → return false
   dacă vreun DEFINE depinde de match_start
       → return false
-  parcurge AST-ul și marchează
-  elementele care satisfac
-  un caz structural</pre>
+  parcurge tabloul plat de la
+  elementul 0 și marchează elementele
+  care satisfac un caz structural</pre>
 
   <p>
-    Primele trei verificări sunt la nivel de interogare: corespund exact condițiilor §2.7 (partea de ieșire: modul SKIP), cadru mărginit (limita rupe monotonicitatea) și §2.6 (partea de date: <code>FIRST</code> sau <code>LAST</code> cu deplasament în DEFINE). Când oricare dintre ele eșuează, analiza nu setează niciun indicator și absorbția este dezactivată la nivel de interogare. Când toate trec, parcurgerea AST-ului admite trei forme structurale:
+    Primele trei verificări sunt la nivel de interogare: corespund exact condițiilor §2.7 (partea de ieșire: modul SKIP), cadru mărginit (limita rupe monotonicitatea) și §2.6 (partea de date: <code>FIRST</code> sau <code>LAST</code> cu deplasament în DEFINE). Când oricare dintre ele eșuează, analiza nu setează niciun indicator și absorbția este dezactivată la nivel de interogare. Când toate trec, parcurgerea admite patru forme structurale:
   </p>
 
   <dl class="transforms">
@@ -2335,13 +2353,19 @@ rezultatul potrivirii:
 
     <dt>Cazul 3 — Grup al cărui corp începe cu o variabilă nemărginită</dt>
     <dd>
-      <div class="case-shape"><code>(A+ B)+</code></div>
-      Variabila nemărginită care conduce este ea însăși absorbabilă (Cazul 1) și protejează contextele anterioare. Absorbția se oprește imediat ce starea trece dincolo de A — restul corpului nu are nicio garanție de monotonicitate, așa că indicatorii sunt setați doar pe A.
+      <div class="case-shape"><code>(A+ B)+</code>, <code>(A+ B){2}</code></div>
+      Variabila nemărginită care conduce este ea însăși absorbabilă (Cazul 1) și protejează contextele anterioare. Absorbția se oprește imediat ce starea trece dincolo de A — restul corpului nu are nicio garanție de monotonicitate, așa că A primește ambii indicatori, BEGIN-ul care îl înconjoară primește indicatorul de în-regiune, iar B și END nu primesc niciunul.
+    </dd>
+
+    <dt>Cazul 4 — Alternare</dt>
+    <dd>
+      <div class="case-shape"><code>A+ | B+</code>, <code>A+ | C D</code></div>
+      Fiecare ramură, atinsă prin lanțul de separatori, este judecată separat după cazurile de mai sus; marcatorul de alternare primește indicatorul de în-regiune când oricare ramură se califică.
     </dd>
   </dl>
 
   <p>
-    Cazurile structurale <em>neacoperite</em> de aceste trei forme sunt la fel de instructive. <code>A B+</code> nu poate fi absorbit de regula curentă deoarece <code>A</code> care conduce consumă un rând înainte de începerea părții nemărginite, astfel încât contextele care încep la un rând diferență se află în poziții diferite în interiorul corpului nemărginit. (O extensie ulterioară de „absorbție de PREFIX” care tratează prefixele de lungime fixă printr-o cale-umbră a fost proiectată și este planificată pentru un patch separat.) Cuantificatorii reticenți precum <code>A+?</code> sunt excluși prin construcție: regula de absorbție presupune semantica greedy, în care potrivirile mai lungi le subsumează pe cele mai scurte, iar potrivirea reticentă inversează acea direcție.
+    Cazurile structurale <em>neacoperite</em> de aceste patru forme sunt la fel de instructive. <code>A B+</code> nu poate fi absorbit de regula curentă deoarece <code>A</code> care conduce consumă un rând înainte de începerea părții nemărginite, astfel încât contextele care încep la un rând diferență se află în poziții diferite în interiorul corpului nemărginit. Cuantificatorii reticenți precum <code>A+?</code> sunt excluși prin construcție: regula de absorbție presupune semantica greedy, în care potrivirile mai lungi le subsumează pe cele mai scurte, iar potrivirea reticentă inversează acea direcție.
   </p>
 
   <p>
@@ -2364,14 +2388,17 @@ rezultatul potrivirii:
       return NULL
 
   salvează current_row_slot
-  preia rândul de la targetPos
-    în current_row_slot
+  dacă targetPos != currentPos:
+      preia rândul de la targetPos
+        în nav_slot
+      îndreaptă slotul exterior spre nav_slot
   result = eval_inner_expression()
   restaurează current_row_slot
+  copiază rezultatul by-ref din nav_slot
   return result</pre>
 
   <p>
-    Trucul este că există exact un singur slot de salvat și restaurat. Expresia interioară — oricare ar fi, inclusiv aritmetică, apeluri de funcții sau alte referințe de coloană — rulează împotriva slotului schimbat folosind aceeași cale de evaluare ca pentru rândul curent. Niciun evaluator alternativ, niciun slot-umbră, nicio copie de tuplu.
+    Trucul este că există exact un singur slot de salvat și restaurat. Expresia interioară — oricare ar fi, inclusiv aritmetică, apeluri de funcții sau alte referințe de coloană — rulează împotriva slotului schimbat folosind aceeași cale de evaluare ca pentru rândul curent. Niciun evaluator alternativ și niciun slot per referință; când ținta este rândul curent, preluarea și schimbul sunt omise cu totul. Preluarea copiază rândul țintă în slotul de navigare (cu excepția cazului în care slotul îl deține deja), iar pasul de restaurare copiază un rezultat transmis prin referință în memoria per-tuplu, astfel încât următoarea preluare să nu îl poată elibera.
   </p>
 
   <p>
@@ -2390,7 +2417,7 @@ rezultatul potrivirii:
   FIRST(n):
       return matchStart + n
   LAST(n):
-      return lastMatchedRow − n
+      return currentPos − n
 
   # compus: relativ la potrivire, apoi pas
   PREV(FIRST(n), m):
@@ -2398,9 +2425,9 @@ rezultatul potrivirii:
   NEXT(FIRST(n), m):
       return (matchStart + n) + m
   PREV(LAST(n), m):
-      return (lastMatchedRow − n) − m
+      return (currentPos − n) − m
   NEXT(LAST(n), m):
-      return (lastMatchedRow − n) + m
+      return (currentPos − n) + m
 
   validează în raport cu intervalul potrivit
   (interval de potrivire pentru FIRST/LAST interior,
@@ -2411,7 +2438,7 @@ rezultatul potrivirii:
   </p>
 
   <p>
-    Clasificarea apelurilor de navigare este contribuția planificatorului la decizia de absorbție. Planificatorul parcurge fiecare expresie DEFINE și sortează fiecare variabilă într-unul din două coșuri, în funcție de dacă toate contextele vor calcula <em>același</em> boolean la același rând sau fiecare context va calcula <em>propriul</em> său. Coșul determină două lucruri la runtime: cât de des este evaluată variabila (o dată partajat sau o dată per context afectat — §3.5 Faza 1) și dacă starea înconjurătoare este eligibilă pentru absorbția de context (§2.5 vs §2.6).
+    Clasificarea apelurilor de navigare este contribuția planificatorului la decizia de absorbție. Planificatorul parcurge fiecare expresie DEFINE și sortează fiecare variabilă într-unul din două coșuri, în funcție de dacă toate contextele vor calcula <em>același</em> boolean la același rând sau fiecare context va calcula <em>propriul</em> său. Coșul determină două lucruri la runtime: cât de des este evaluată variabila (o dată partajat sau o dată per context afectat — §3.5 Faza 1) și dacă absorbția de context este posibilă în vreun fel (§2.5 vs §2.6): o singură variabilă dependentă de începutul potrivirii o dezactivează pentru întregul tipar.
   </p>
 
   <div class="fate fate-same">
@@ -2443,31 +2470,31 @@ rezultatul potrivirii:
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Bugetul de reținere</h4>
 
   <p>
-    Navigarea ajunge la rânduri pe care mașinăria funcțiilor de fereastră le-a transmis deja mai departe. Pentru a menține acele rânduri disponibile, executorul este construit deasupra unui tuplestore care reține o fereastră glisantă de rânduri recente; întrebarea este cât de lată trebuie să fie acea fereastră. Patch-ul decide la momentul compilării, pornind de la două deplasamente complementare:
+    Navigarea ajunge la rânduri pe care mașinăria funcțiilor de fereastră le-a transmis deja mai departe. Pentru a menține acele rânduri disponibile, executorul este construit deasupra unui tuplestore care reține o fereastră glisantă de rânduri recente; întrebarea este cât de lată trebuie să fie acea fereastră. Executorul o calculează pornind de la două deplasamente complementare, rezolvând fiecare deplasament o dată per scanare (pe cele constante și la inițializarea executorului, astfel încât EXPLAIN simplu să le poată afișa):
   </p>
 
   <dl class="transforms">
     <dt>Bugetul de privire înapoi (lookback)</dt>
     <dd>
       Cât de departe înapoi de la rândul curent ar putea ajunge orice apel DEFINE.
-      <div class="meta-line"><strong>Contribuitori:</strong> <code>PREV</code>, <code>LAST</code> cu deplasament, <code>PREV(LAST(...))</code>, <code>NEXT(LAST(...))</code></div>
+      <div class="meta-line"><strong>Contribuitori:</strong> <code>PREV</code>, <code>LAST</code> (orice deplasament, inclusiv implicitul 0), <code>PREV(LAST(...))</code>, <code>NEXT(LAST(...))</code></div>
     </dd>
 
     <dt>Bugetul de privire înainte de la start (lookahead-from-start)</dt>
     <dd>
-      Cât de departe înainte (sau înapoi, când este negativ) de la începutul potrivirii celui mai vechi context activ ar putea ajunge orice apel DEFINE.
+      Ajungerea minimă înainte (înapoi, când este negativă) de la începutul potrivirii celui mai vechi context activ — cel mai timpuriu rând de care ar putea avea nevoie orice apel DEFINE.
       <div class="meta-line"><strong>Contribuitori:</strong> <code>FIRST</code>, <code>PREV(FIRST(...))</code>, <code>NEXT(FIRST(...))</code></div>
     </dd>
   </dl>
 
   <p>
-    La runtime, marca de tăiere a tuplestore-ului este setată la cea mai timpurie dintre două poziții — rândul curent minus bugetul lookback și începutul potrivirii celui mai vechi context activ plus bugetul lookahead. Orice se află înaintea acelei mărci nu poate fi atins de niciun apel de navigare în niciun context activ, iar tuplestore-ul este liber să o elimine. Cele două contoare <em>Nav Mark</em> raportate de EXPLAIN (§3.7) — <em>Lookback</em> și <em>Lookahead</em> — sunt vârfurile măsurate ale celor două bugete, cea mai mare adâncime la care a trebuit vreodată să ajungă executorul în oricare direcție pe parcursul interogării.
+    La runtime, marca de tăiere a tuplestore-ului este setată la cea mai timpurie dintre două poziții — rândul curent minus bugetul lookback și începutul potrivirii celui mai vechi context activ plus bugetul lookahead. Orice se află înaintea acelei mărci nu poate fi atins de niciun apel de navigare în niciun context activ, iar tuplestore-ul este liber să o elimine. Liniile <em>Nav Mark</em> raportate de EXPLAIN (§3.7) — <em>Lookback</em> și <em>Lookahead</em> — sunt aceste două bugete, nu vârfuri măsurate. Fiecare este afișată doar când o navigare o alimentează și apare chiar și fără <code>ANALYZE</code>; un deplasament a cărui valoare este cunoscută doar la runtime (de exemplu, un parametru de plan generic) afișează <code>runtime</code> sub EXPLAIN simplu și valoarea sa rezolvată sub EXPLAIN ANALYZE, iar <code>retain all</code> (Lookback) sau <code>infinite</code> (Lookahead) marchează un deplasament care produce overflow.
   </p>
 
   <h3>3.4 Limitele potrivirii — SKIP, INITIAL și cadru mărginit</h3>
 
   <p>
-    O potrivire reușită este înregistrată ca un mic pachet de valori: un indicator de validitate, un indicator de succes/eșec, rândul la care începe potrivirea și numărul de rânduri consumate. Când indicatorul de validitate este setat, interogările ulterioare împotriva executorului — „este acest rând în interiorul unei potriviri?” — pot răspunde în O(1) prin inspectarea pachetului. O lungime de zero este un rezultat real, nu o eroare: reprezintă un tipar care s-a potrivit fără a consuma niciun rând, ceea ce executorul trebuie să distingă de „nicio potrivire nu a fost încercată încă în această poziție”.
+    Un rezultat de potrivire este înregistrat ca două valori: rândul la care începe potrivirea și lungimea sa. Un început negativ înseamnă că poziția nu a fost încă evaluată; odată ce începutul este setat, interogările ulterioare împotriva executorului — „este acest rând în interiorul unei potriviri?” — pot răspunde în O(1) prin inspectarea perechii. Lungimea codifică rezultatul: -1 pentru un rând nepotrivit, 0 pentru o potrivire vidă și numărul de rânduri pentru o potrivire reală. O lungime de zero este un rezultat real, nu o eroare: reprezintă un tipar care s-a potrivit fără a consuma niciun rând, ceea ce executorul trebuie să distingă atât de un rând nepotrivit, cât și de „nicio potrivire nu a fost încercată încă în această poziție”.
   </p>
 
   <p>
@@ -2475,7 +2502,7 @@ rezultatul potrivirii:
   </p>
 
   <p>
-    <code>AFTER MATCH SKIP TO NEXT ROW</code> se mută doar la rândul de după <em>începutul</em> potrivirii, permițând potriviri suprapuse; planificatorul dezactivează, prin urmare, absorbția pentru întregul plan de interogare când acest mod este în vigoare.
+    <code>AFTER MATCH SKIP TO NEXT ROW</code> se mută doar la rândul de după <em>începutul</em> potrivirii, permițând potriviri suprapuse; planificatorul dezactivează, prin urmare, absorbția pentru tiparul acelei ferestre când acest mod este în vigoare.
   </p>
 
   <p>
@@ -2489,20 +2516,20 @@ rezultatul potrivirii:
   <h3>3.5 Motorul în trei faze, pe rând</h3>
 
   <p>
-    Driverul pe rând al executorului este invocat de mașinăria înconjurătoare a funcțiilor de fereastră ori de câte ori trebuie să știe dacă un rând dat aparține unui cadru potrivit. Driverul găsește sau creează contextul pentru poziția curentă de început, evaluează fiecare predicat DEFINE o dată împotriva rândului curent pentru a produce un tablou boolean per variabilă, apoi împinge NFA-ul înainte cu un rând. Pasul înainte însuși este în trei faze într-o ordine fixă — Match, Absorb, Advance — învelite în aceeași buclă exterioară:
+    Driverul pe rând al executorului este invocat de mașinăria înconjurătoare a funcțiilor de fereastră ori de câte ori trebuie să știe dacă un rând dat aparține unui cadru potrivit. Driverul găsește sau creează contextul pentru poziția curentă de început, apoi împinge NFA-ul înainte rând cu rând — resetând pentru fiecare rând un tablou de potrivire per variabilă la „neevaluat” — până când acel context nu mai are stări active sau partiția se termină. Predicatele DEFINE sunt evaluate leneș: o variabilă este evaluată prima dată când o stare o consumă, astfel încât o variabilă pe care nicio stare activă nu o testează la acest rând nu este evaluată niciodată. Pasul înainte însuși este în trei faze într-o ordine fixă — Match, Absorb, Advance — învelite în aceeași buclă exterioară:
   </p>
 
   <pre class="flat">processRow(currentPos):
 
   # Faza 1 — MATCH (convergență)
   pentru fiecare context:
-      dacă contextul depășește cadrul mărginit:
+      dacă contextul a atins sfârșitul cadrului său:
           forțează nepotrivire (finalizează devreme)
           continuă
       dacă matchStartRow diferă de
          poziția de evaluare partajată:
-          reevaluează variabilele DEFINE
-          dependente de începutul potrivirii (§3.3)
+          resetează variabilele DEFINE dependente
+          de începutul potrivirii la neevaluat (§3.3)
       match(context, varMatched)
 
   # Faza 2 — ABSORB
@@ -2512,7 +2539,11 @@ rezultatul potrivirii:
 
   # Faza 3 — ADVANCE (divergență)
   pentru fiecare context:
-      advance(context, currentPos)</pre>
+      advance(context, currentPos)
+      dacă a înregistrat o potrivire și
+         SKIP PAST LAST ROW:
+          taie contextele ulterioare care
+          încep în interiorul potrivirii</pre>
 
   <p>
     Ordinea nu este o alegere stilistică. Match trebuie să ruleze primul, deoarece absorbția compară contoare <em>post-potrivire</em>; rularea lui Absorb înainte de Match ar compara stări care urmează să moară. Advance trebuie să ruleze ultima deoarece este singura fază care creează stări noi — extinde fiecare stare supraviețuitoare prin tranziții epsilon până când fiecare ajunge la o variabilă care așteaptă următorul rând. Rularea lui Absorb după Advance ar însemna compararea succesorilor divergenți, ratând punctul în care stările sunt cel mai curat comparabile.
@@ -2527,9 +2558,12 @@ rezultatul potrivirii:
   <pre class="flat">match(context, varMatched):
   pentru fiecare stare în context:
       elem = pattern[state.elemIdx]
-      dacă elem nu este variabilă:
-          continuă   # advance se ocupă
+      asertează că elem este o variabilă
+          # advance parchează doar variabile
 
+      dacă varMatched[elem.varId] este
+         neevaluat:
+          evaluează-i DEFINE-ul acum
       dacă nu varMatched[elem.varId]:
           elimină starea   # ramură moartă
           continuă
@@ -2566,7 +2600,8 @@ rezultatul potrivirii:
   <pre class="flat">absorb_contexts():
   pentru ctx de la coadă înapoi:
       dacă ctx este terminat
-         sau are vreo stare ne-absorbabilă:
+         sau are vreo stare ne-absorbabilă
+         sau deține o potrivire înregistrată:
           sări
       pentru older de la ctx.prev înapoi:
           dacă older este terminat
@@ -2595,7 +2630,7 @@ covered(older, newer):
   </p>
 
   <p>
-    A doua este perechea asimetrică de indicatori de pe fiecare context: <em>has-absorbable-state</em> răspunde la „poate acest context să absoarbă unul mai nou?” și este monotonic (poate trece doar de la adevărat la fals pe măsură ce stările mor), în timp ce <em>all-states-absorbable</em> răspunde la „poate fi acest context absorbit?” și este dinamic (revine la adevărat când o stare ne-absorbabilă este eliminată). Ambii indicatori sunt verificați în timp constant înainte ca scanarea de acoperire să înceapă măcar, astfel încât absorbția își plătește costul integral doar pe contextele care au o șansă reală de a fi absorbite.
+    A doua este perechea asimetrică de indicatori de pe fiecare context: <em>has-absorbable-state</em> răspunde la „poate acest context să absoarbă unul mai nou?” și este monotonic (poate trece doar de la adevărat la fals pe măsură ce stările mor), în timp ce <em>all-states-absorbable</em> răspunde la „poate fi acest context absorbit?” și este dinamic (revine la adevărat când o stare ne-absorbabilă este eliminată) până când contextul înregistrează o potrivire, ceea ce îl fixează la fals — absorbția ar elibera o potrivire pe care niciun context absorbant nu o poate reproduce. Ambii indicatori sunt verificați în timp constant înainte ca scanarea de acoperire să înceapă măcar, astfel încât absorbția își plătește costul integral doar pe contextele care au o șansă reală de a fi absorbite.
   </p>
 
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Faza 3 — Advance</h4>
@@ -2608,7 +2643,7 @@ covered(older, newer):
   scoate toate stările curente;
   reconstruiește ctx.states de la zero
   pentru fiecare stare în ordine lexicală:
-      curăță bitmap-ul elementelor vizitate
+      curăță bitmap-ul de vizitare
       advance_state(state)   # DFS
 
       # Preferință: odată ce un DFS atinge FIN,
@@ -2621,21 +2656,23 @@ covered(older, newer):
 advance_state(state):
   parcurge prin state.elemIdx,
   recurge prin:
-    ramurile ALT (în ordine),
+    ramurile ALT (în ordine, oprindu-se
+                  odată ce FIN e înregistrat),
     BEGIN (intră în grup; plus o cale
            opțională de salt dacă min = 0),
     END (buclează înapoi / iese / avans rapid —
          vezi mai jos),
     FIN (înregistrează matchEndRow,
-         salvează matchedState și taie
-         contextele ulterioare din intervalul
-         acestui candidat — vezi mai jos),
+         salvează matchedState și marchează
+         contextul astfel încât contextele
+         ulterioare din intervalul acestui
+         candidat să fie tăiate — vezi mai jos),
   oprindu-se la fiecare variabilă întâlnită:
       adaugă starea în ctx.states
       (deduplicând după elemIdx + counts)</pre>
 
   <p>
-    Înregistrarea unei stări care a ajuns la FIN face mai mult decât să marcheze pur și simplu candidatul de potrivire. Sub <code>AFTER MATCH SKIP PAST LAST ROW</code>, următoarea potrivire raportabilă trebuie să înceapă strict după cea curentă — astfel încât în momentul în care un candidat este înregistrat, fiecare context ulterior al cărui rând de început cade în intervalul candidatului este tăiat imediat, chiar dacă contextul care a atins FIN poate continua să caute o potrivire mai lungă printr-o retragere greedy.
+    Înregistrarea unei stări care a ajuns la FIN face mai mult decât să marcheze pur și simplu candidatul de potrivire. Sub <code>AFTER MATCH SKIP PAST LAST ROW</code>, următoarea potrivire raportabilă trebuie să înceapă strict după cea curentă — astfel încât, odată ce Advance a terminat cu contextul care a înregistrat un candidat, fiecare context ulterior al cărui rând de început cade în intervalul candidatului este tăiat la același rând, chiar dacă contextul care a atins FIN poate continua să caute o potrivire mai lungă printr-o retragere greedy.
   </p>
 
   <p>
@@ -2643,7 +2680,7 @@ advance_state(state):
   </p>
 
   <p>
-    Acesta este unul dintre cei doi pași de tăiere la momentul FIN — celălalt, descris mai devreme în această secțiune ca parte din Advance, elimină stările lexical inferioare din interiorul aceluiași context.
+    Acesta este pasul de tăiere între contexte la momentul FIN. În interiorul contextului, FIN reduce și munca lexical inferioară: Advance elimină stările rămase în coadă (descris mai devreme în această secțiune), iar în cadrul unui DFS, fiecare cale mai puțin preferată — ramurile ALT ulterioare, cealaltă dintre căile de salt și de intrare ale lui BEGIN, calea de intrare a unei variabile reticente, cealaltă dintre căile de buclare și de ieșire ale lui END — se oprește odată ce o potrivire este înregistrată, astfel încât un singur advance înregistrează cel mult o potrivire.
   </p>
 
   <p>
@@ -2660,9 +2697,10 @@ advance_state(state):
           de asemenea, clonează o stare
           de avans rapid care iese din grup
           cu contorul satisfăcut
-          (salvează potriviri legitime pe
-           care garda de ciclu le-ar omorî
-           altfel)
+          (avans rapid primul dacă
+           corpul preferă vidul; a doua
+           cale este eliminată dacă
+           prima a atins FIN)
 
   elif count >= elem.max:
       resetează contoarele la această adâncime
@@ -2675,8 +2713,11 @@ advance_state(state):
       construiește o stare de ieșire
       (contoarele la această adâncime resetate)
       dacă greedy:
-          mai întâi buclează, apoi iese
-          # preferă mai lungul
+          mai întâi buclează
+          dacă bucla a atins FIN:
+              elimină ieșirea
+              # preferă mai lungul
+          else iese al doilea
       else (reticent):
           mai întâi iese
           dacă ieșirea a atins FIN:
@@ -2691,35 +2732,31 @@ advance_state(state):
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Grupuri buclabile-vide</h4>
 
   <p>
-    Un caz subtil pe care execuția trebuie să-l dezamorseze este <em>grupul nullable</em> — un grup al cărui corp poate potrivi zero rânduri deoarece fiecare copil al corpului este el însuși opțional. Tipare precum <code>(A?)*</code>, <code>(A? B?)+</code> și <code>(A | B*)</code> au toate această proprietate: în funcție de date, corpul poate completa o iterație fără a consuma deloc vreun rând. Acest lucru este în principiu acceptabil, dar creează un risc real pentru expandarea epsilon a NFA-ului. Dacă corpul produce o potrivire vidă, elementul END buclează înapoi la BEGIN, corpul produce încă o potrivire vidă, BEGIN buclează la END și așa mai departe. Fără ceva care să-l oprească, DFS-ul lui Advance nu s-ar termina niciodată.
+    Un caz subtil pe care execuția trebuie să-l dezamorseze este <em>grupul nullable</em> — un grup al cărui corp poate potrivi zero rânduri deoarece fiecare copil al corpului este el însuși opțional. Tipare precum <code>(A? B?)+</code> și <code>(A | B*)+</code> au această proprietate: în funcție de date, corpul poate completa o iterație fără a consuma deloc vreun rând. (Un singur copil opțional, precum <code>(A?)*</code>, este rescris în <code>A*</code> la momentul compilării și nu lasă în urmă niciun grup.) Acest lucru este în principiu acceptabil, dar creează un risc real pentru expandarea epsilon a NFA-ului. Dacă corpul produce o potrivire vidă, elementul END buclează înapoi în corp (jump-ul său este primul copil al grupului), corpul produce încă o potrivire vidă, ajunge din nou la END și așa mai departe. Fără ceva care să-l oprească, DFS-ul lui Advance nu s-ar termina niciodată.
   </p>
 
   <p>
-    Execuția îl oprește cu un bitmap al elementelor vizitate (un bit per element de tipar), curățat înainte de expandarea DFS a fiecărei stări: imediat ce vreun element este vizitat a doua oară în cadrul aceleiași expandări, acea cale este abandonată. Garda de ciclu este necondiționată și ieftină, dar are un efect secundar — poate, de asemenea, să abandoneze căi care <em>ar trebui</em> să atingă limita inferioară prin iterații vide legitime. Să luăm <code>(A?){2,3}</code> fără ca <code>A</code> să se potrivească nicăieri în fluxul de rânduri:
+    Garda este decisă la momentul compilării și aplicată la runtime. Ori de câte ori planificatorul vede un grup al cărui corp este nullable, etichetează elementul END al acelui grup ca <em>buclabil-vid</em>. Execuția păstrează un bitmap de vizitare, curățat înainte de expandarea DFS a fiecărei stări, în care sunt marcate doar acele END-uri etichetate — nimic altceva nu poate cicla, deoarece orice altă buclare înapoi a consumat un rând. Atingerea unui END marcat înseamnă că corpul tocmai a derivat o iterație vidă, iar starea nu este eliminată: la sau peste limita inferioară, părăsește grupul acolo (o iterație vidă oprește cuantificatorul), iar sub ea starea trece mai departe la bucla normală înapoi, astfel încât fiecare sosire vidă crește totuși contorul până când acesta atinge min. Să luăm <code>(A? B?){2,3}</code> fără ca vreuna dintre variabile să se potrivească nicăieri în fluxul de rânduri:
   </p>
 
-  <pre class="flat">comportament dorit:
-  iter 1: A? potrivește zero rânduri
-          → END, count = 1 (sub min)
-  iter 2: A? potrivește zero rânduri
-          → END, count = 2 (atinge min)
-  iese cu o potrivire de lungime zero
-
-ce face garda de ciclu de una singură:
-  iter 1: A? sărit → END, count = 1
-          → buclează înapoi la BEGIN
-  iter 2: BEGIN deja vizitat
-          → DFS abandonează
-  count nu atinge niciodată min
-  → potrivirea eșuează (incorect)</pre>
+  <pre class="flat">iter 1: A? B? potrivesc zero rânduri
+        → END, count = 1 (sub min)
+        END deja marcat (la intrarea
+        în grup), dar sub min:
+        → buclează înapoi în A?
+iter 2: A? B? potrivesc zero rânduri
+        → END, count = 2 (atinge min)
+        END deja marcat, la min:
+        → părăsește grupul
+iese cu o potrivire de lungime zero</pre>
 
   <p>
-    Soluția este decisă la momentul compilării și aplicată la runtime. Ori de câte ori planificatorul vede un grup al cărui corp este nullable, etichetează elementul END al acelui grup ca <em>buclabil-vid</em>. La runtime, când handlerul END este pe punctul de a bucla înapoi pentru că contorul de iterare este încă sub limita inferioară, eticheta de buclă vidă îi spune să cloneze o stare suplimentară de <em>avans rapid</em> alături de calea normală de buclare înapoi:
+    Sub limita inferioară, eticheta de buclă vidă îi spune, de asemenea, handlerului END să cloneze o stare suplimentară de <em>avans rapid</em> alături de calea normală de buclare înapoi:
   </p>
 
   <pre class="flat">advance_end (count sub min):
 
-  cale primară:
+  cale de buclare înapoi:
     buclează înapoi în corp
     (menține ușa deschisă pentru o
      potrivire reală, ne-vidă în
@@ -2733,7 +2770,7 @@ ce face garda de ciclu de una singură:
       necesare ca potriviri vide</pre>
 
   <p>
-    Cele două căi joacă roluri complementare. Bucla primară înapoi este cea care prinde cazul în care corpul mai are potriviri reale de produs ulterior — de exemplu, în <code>(A?){2,3}</code> urmat de date în care <code>A</code> se potrivește doar pe rânduri ulterioare, bucla înapoi este ceea ce permite iterațiilor a doua și a treia să găsească potriviri ne-vide. Avansul rapid este cel care prinde cazul în care corpul nu produce niciodată nimic: ocolește garda de ciclu prin ieșirea complet din grup, declarând „restul iterațiilor necesare sunt vide”, și permite potrivirii să reușească cu un corp de lungime zero. Ambele stări sunt adăugate la context; oricare se extinde cu succes câștigă, iar verificarea de deduplicare la momentul inserării previne ca oricare cale să nască mai mult decât partea ei de stări.
+    Cele două căi joacă roluri complementare. Bucla înapoi este cea care prinde cazul în care corpul mai are potriviri reale de produs ulterior — de exemplu, în <code>(A? B?){2,3}</code> urmat de date în care <code>A</code> se potrivește doar pe rânduri ulterioare, bucla înapoi este ceea ce permite iterațiilor a doua și a treia să găsească potriviri ne-vide. Avansul rapid iese imediat din grup, declarând „restul iterațiilor necesare sunt vide”, și permite potrivirii să reușească cu un corp de lungime zero. Corpul, nu propria lăcomie a grupului, decide ordinea: avansul rapid merge primul exact atunci când corpul preferă potrivirea vidă (un corp reticent precum <code>(A?? B??)</code>), iar dacă prima cale ajunge la FIN, a doua este eliminată, astfel încât o cale mai puțin preferată nu poate înlocui potrivirea preferată. Verificarea de deduplicare la momentul inserării previne ca oricare cale să nască mai mult decât partea ei de stări.
   </p>
 
   <p>
@@ -2743,7 +2780,7 @@ ce face garda de ciclu de una singură:
   <h3>3.6 Cum rămâne mărginit spațiul de stări</h3>
 
   <p>
-    Liniaritatea execuției nu este rezultatul unei singure optimizări. Este efectul cumulativ al unui set stratificat de reguli de tăiere, fiecare prinzând o cauză diferită a creșterii spațiului de stări într-un punct diferit al ciclului pe rând. Unele sunt decise la momentul compilării și doar consultate la runtime; altele se declanșează dinamic. Unele omoară stări individuale; altele omoară contexte întregi. Secțiunile de mai sus le-au prezentat pe fiecare în context; tabelul de mai jos le pune pe o singură pagină.
+    Faptul că execuția rămâne mărginită nu este rezultatul unei singure optimizări. Este efectul cumulativ al unui set stratificat de reguli de tăiere, fiecare prinzând o cauză diferită a creșterii spațiului de stări într-un punct diferit al ciclului pe rând. Unele sunt decise la momentul compilării și doar consultate la runtime; altele se declanșează dinamic. Unele omoară stări individuale; altele omoară contexte întregi. Secțiunile de mai sus le-au prezentat pe fiecare în context; tabelul de mai jos le pune pe o singură pagină.
   </p>
 
   <dl class="transforms">
@@ -2754,7 +2791,7 @@ ce face garda de ciclu de una singură:
     <dd>Variabile care au atins contorul maxim și ar lăsa altfel starea la mijlocul iterației; avansate prin sfârșiturile grupurilor de lungime fixă astfel încât absorbția să poată compara în punctul corect.</dd>
 
     <dt>Absorbție de context <span class="phase-badge">Absorb</span></dt>
-    <dd>Contexte mai noi a căror fiecare stare este acoperită de starea unui context mai vechi cu un contor mai mare — vezi §2.5 pentru regula conceptuală, §3.2 pentru eligibilitatea la momentul compilării, §3.5 pentru verificarea per pereche.</dd>
+    <dd>Contexte mai noi în care fiecare stare se află într-un punct de comparație și este acoperită de o stare absorbabilă a unui context mai vechi, la același element, cu un contor mai mare sau egal — vezi §2.5 pentru regula conceptuală, §3.2 pentru eligibilitatea la momentul compilării, §3.5 pentru verificarea per pereche.</dd>
 
     <dt>Deduplicare de stări <span class="phase-badge">Advance</span></dt>
     <dd>Stări atinse prin ramuri DFS diferite care ajung la aceeași poziție cu aceleași contoare — doar prima (cea lexical cea mai timpurie) supraviețuiește; echivalentele ulterioare sunt eliminate în liniște, ceea ce este, de asemenea, modul în care se aplică preferința (§2.4).</dd>
@@ -2762,54 +2799,57 @@ ce face garda de ciclu de una singură:
     <dt>Terminare timpurie la FIN (în context) <span class="phase-badge">Advance</span></dt>
     <dd>Stări încă în așteptare în coada DFS când o ramură ajunge la FIN — prin ordinea lexicală, toate stările rămase sunt mai puțin preferate și pot fi eliminate imediat.</dd>
 
-    <dt>Tăiere a candidatului de potrivire (între contexte) <span class="phase-badge">La FIN</span></dt>
-    <dd>Alte contexte al căror rând de început cade în intervalul candidatului de potrivire — contextul care a atins FIN poate încă să caute o potrivire mai lungă (retragere greedy), dar sub <code>AFTER MATCH SKIP PAST LAST ROW</code> orice context din intervalul candidatului nu mai poate produce o ieșire raportabilă, indiferent de modul în care se termină acea căutare, și este tăiat imediat.</dd>
+    <dt>Tăiere a candidatului de potrivire (între contexte) <span class="phase-badge">Advance</span></dt>
+    <dd>Alte contexte al căror rând de început cade în intervalul candidatului de potrivire — contextul care a atins FIN poate încă să caute o potrivire mai lungă (retragere greedy), dar sub <code>AFTER MATCH SKIP PAST LAST ROW</code> orice context din intervalul candidatului nu mai poate produce o ieșire raportabilă, indiferent de modul în care se termină acea căutare, și este tăiat imediat ce Advance a terminat cu contextul care a înregistrat candidatul.</dd>
 
     <dt>Garda de ciclu <span class="phase-badge">Advance</span></dt>
-    <dd>Expandări epsilon care revizitează același element de tipar în cadrul aceluiași DFS — altfel ar bucla pentru totdeauna în grupuri nullable.</dd>
+    <dd>Expandări epsilon care ajung la END-ul unui grup nullable deja marcat în cadrul aceluiași DFS (marcat la intrarea prin BEGIN sau la o sosire anterioară) — altfel ar bucla pentru totdeauna; starea părăsește grupul acolo la sau peste limita inferioară și continuă să bucleze sub ea.</dd>
 
     <dt>Avans rapid pentru buclă vidă <span class="phase-badge">Advance</span></dt>
-    <dd>Potriviri legitime cu iterație vidă pe care garda de ciclu le-ar omorî în grupuri nullable — ocolește ciclul prin ieșirea din grup cu iterațiile rămase necesare declarate vide.</dd>
+    <dd>Sub limita inferioară a unui grup nullable, o cale suplimentară care iese din grup cu iterațiile rămase necesare declarate vide, ordonată față de bucla înapoi după preferința corpului.</dd>
 
     <dt>Tăiere de cadru mărginit <span class="phase-badge">Match</span></dt>
     <dd>Contexte a căror potrivire a atins limita superioară a cadrului specificată de utilizator — forțate la nepotrivire pentru a nu se putea extinde dincolo de aceasta (§3.4).</dd>
   </dl>
 
   <p>
-    Citirea intrărilor după insigna lor de fază urmărește durata de viață a unui context: tăierea se declanșează la fiecare rând prin cele trei faze principale (Match, Absorb, Advance) și din nou la finalizarea potrivirii (La FIN). Citirea în schimb a descrierilor grupează regulile după ceea ce vizează: ramuri moarte, contexte redundante, stări echivalente, bucle infinite și extindere excesivă dincolo de limitele impuse de utilizator.
+    Citirea intrărilor după insigna lor de fază urmărește durata de viață a unui context: tăierea se declanșează la fiecare rând prin cele trei faze principale (Match, Absorb, Advance). Citirea în schimb a descrierilor grupează regulile după ceea ce vizează: ramuri moarte, contexte redundante, stări echivalente, bucle infinite și extindere excesivă dincolo de limitele impuse de utilizator.
   </p>
 
   <p>
-    Nicio singură regulă, de una singură, nu ar fi suficientă. Garda de ciclu singură ar omorî potriviri legitime în grupuri nullable; avansul rapid pentru buclă vidă singur nu ar opri buclele epsilon infinite; absorbția singură ar consolida în exces când DEFINE face referire la începutul potrivirii; deduplicarea singură nu ar elimina <em>contextele</em> redundante, ci doar <em>stările</em> redundante. Execuția rămâne liniară în cazurile care contează — <code>PATTERN (A+ B+ C+ D)</code> pe 100.000 de rânduri, benchmark-ul din panoul ③ al posterului — doar pentru că fiecare strat prinde ceea ce ratează straturile de deasupra sa.
+    Nicio singură regulă, de una singură, nu ar fi suficientă. Avansul rapid pentru buclă vidă singur nu ar opri buclele epsilon infinite; absorbția singură ar consolida în exces când DEFINE face referire la începutul potrivirii; deduplicarea singură nu ar elimina <em>contextele</em> redundante, ci doar <em>stările</em> redundante. Execuția rămâne liniară în cazurile care contează — <code>PATTERN (A+ B+ C+ D)</code> pe 100.000 de rânduri, benchmark-ul din panoul ③ al posterului — doar pentru că fiecare strat prinde ceea ce ratează straturile de deasupra sa. Sursa documentează cazuri pe care straturile nu le prind: dedup păstrează separat stările care diferă doar prin contoare peste <em>min</em>, astfel încât <code>(A{2,} B)+ C</code> cu C niciodată adevărat menține Θ(n²) stări la vârf și creează Θ(n³) dintre ele (37 s pe 320 de rânduri), iar o succesiune de alternări complet nullable este enumerată cale cu cale, astfel încât <code>(A?|B?){30}</code> durează peste o jumătate de oră.
   </p>
 
   <h3>3.7 Ieșirea EXPLAIN</h3>
 
   <p>
-    <code>EXPLAIN ANALYZE</code> pe o interogare cu RPR expune statistici la nivel de NFA care nu sunt prezente pentru funcțiile de fereastră obișnuite. Trei grupuri de contoare sunt emise alături de operatorul de fereastră:
+    <code>EXPLAIN ANALYZE</code> pe o interogare cu RPR expune statistici la nivel de NFA care nu sunt prezente pentru funcțiile de fereastră obișnuite. În format text, acestea sunt emise alături de operatorul de fereastră, după linia <code>Pattern:</code>, eventualele linii <em>Nav Mark</em> (pe care le arată și <code>EXPLAIN</code> simplu) și linia <code>Storage:</code>:
   </p>
 
-  <pre class="flat">NFA States:    peak, total, merged
-NFA Contexts:  peak, total, pruned
-NFA: matched     (len min/max/avg)
-NFA: mismatched  (len min/max/avg)
-NFA: absorbed    (len min/max/avg)
-NFA: skipped     (len min/max/avg)
-Nav Mark Lookback:  <count> | runtime | retain all
-Nav Mark Lookahead: <count> | runtime | retain all
-  (doar când interogarea folosește FIRST,
-   PREV(FIRST(...)) sau NEXT(FIRST(...)))</pre>
+  <pre class="flat">Nav Mark Lookback:  &lt;n&gt; | runtime | retain all
+Nav Mark Lookahead: &lt;n&gt; | runtime | infinite
+  (fiecare doar când DEFINE folosește
+   o navigare care o alimentează)
+NFA States: N peak, N total, N merged
+NFA Contexts: N peak, N total, N pruned
+NFA: N matched (len min/max/avg),
+     N mismatched (len min/max/avg)
+NFA: N absorbed (len min/max/avg),
+     N skipped (len min/max/avg)
+  (a doua linie NFA doar când oricare
+   contor este nenul; un contor zero
+   se afișează fără (len ...))</pre>
 
   <p>
-    Peak și total sunt instrumentare directă a execuției: câte stări au fost vreodată active simultan, câte au fost create pe parcursul vieții interogării și câte au fost contopite prin deduplicare. Histogramele de lungime a potrivirii separă patru rezultate — potriviri reușite, încercări de potrivire eșuate, contexte absorbite și contexte care au fost tăiate (sărite) fără a fi evaluate — iar raportarea lor cu min/max/avg face vizibile patologiile de performanță dintr-o privire: o rulare sănătoasă arată majoritatea contextelor fie ca potrivite, fie ca absorbite, cu lungimi nepotrivite mici.
+    Formatele non-text emit fiecare contor ca proprietate separată. Peak și total sunt instrumentare directă a execuției: câte stări au fost vreodată active simultan, câte au fost create pe parcursul vieții interogării și câte au fost contopite prin deduplicare; <em>pruned</em> numără contextele care au eșuat după un singur rând. Histogramele de lungime a potrivirii separă patru rezultate — potriviri reușite, încercări de potrivire care au eșuat după mai mult de un rând (mismatched), contexte absorbite și contexte eliberate de <code>AFTER MATCH SKIP PAST LAST ROW</code> pentru că au început în interiorul unei potriviri înregistrate (skipped) — iar raportarea lor cu min/max/avg face vizibile patologiile de performanță dintr-o privire: o rulare sănătoasă arată majoritatea contextelor fie ca potrivite, fie ca absorbite, cu lungimi nepotrivite mici.
   </p>
 
   <p>
-    Cele două contoare <em>Nav Mark</em> raportează bugetul de reținere al tuplestore-ului pe care §3.3 îl derivă la momentul compilării. <em>Lookback</em> este cea mai mare adâncime de ajungere înapoi peste <code>PREV</code>, <code>LAST</code> cu deplasament și formele compuse cu <code>LAST</code> interior; <em>Lookahead</em> este cea mai mare ajungere înainte (sau înapoi, când este negativă) măsurată de la începutul potrivirii celui mai vechi context activ, contribuită de <code>FIRST</code> și formele compuse cu <code>FIRST</code> interior.
+    Cele două contoare <em>Nav Mark</em> raportează bugetul de reținere al tuplestore-ului pe care §3.3 îl derivă din DEFINE. <em>Lookback</em> este cea mai mare adâncime de ajungere înapoi de la rândul curent peste <code>PREV</code>, <code>LAST</code> cu orice deplasament (inclusiv implicitul 0) și formele compuse cu <code>LAST</code> interior; <em>Lookahead</em> este ajungerea minimă înainte (negativă când privește înaintea începutului potrivirii) măsurată de la începutul potrivirii celui mai vechi context activ, contribuită de <code>FIRST</code> și formele compuse cu <code>FIRST</code> interior.
   </p>
 
   <p>
-    Fiecare contor se afișează ca un întreg fix când deplasamentul este o constantă, „runtime” când deplasamentul este o expresie ne-constantă care trebuie evaluată la fiecare apel și „retain all” când execuția are nevoie de un buget nemărginit. Lookahead este emis doar când interogarea folosește efectiv navigare relativă la începutul potrivirii.
+    Fiecare contor se afișează ca un întreg fix când deplasamentul este o constantă, „runtime” când deplasamentul este o expresie ne-constantă cunoscută doar per scanare și — doar pentru Lookback — „retain all” când deplasamentul produce overflow; un Lookahead care produce overflow se afișează „infinite”. Fiecare linie este emisă doar când o navigare din DEFINE o alimentează, iar ambele apar și sub <code>EXPLAIN</code> simplu: deplasamentele constante sunt stabilite la inițializarea executorului, în timp ce un deplasament cunoscut doar la runtime (de exemplu, un parametru de plan generic) afișează acolo „runtime” și întregul său rezolvat sub <code>EXPLAIN ANALYZE</code>.
   </p>
 
   <p>
@@ -2817,7 +2857,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   </p>
 
   <p>
-    Dincolo de contoare, <code>EXPLAIN</code> reproduce, de asemenea, fidel clauzele originale <code>PATTERN</code> și <code>DEFINE</code>, inclusiv cuantificatorii reticenți, repetarea de grup și opțiunea <code>AFTER MATCH SKIP</code>. Implementarea face un efort considerabil pentru a face acest dus-întors stabil, astfel încât <code>pg_dump</code> și <code>pg_upgrade</code> să poată păstra obiectele RPR fără derivă semantică — suita de regresie din <code>rpr_explain</code> o verifică caz cu caz (vezi §4).
+    Dincolo de contoare, <code>EXPLAIN</code> afișează o linie <code>Pattern:</code> construită din tabloul de elemente compilat, așa că arată tiparul după rescrierile de la momentul compilării (<code>PATTERN (A A)</code> se explică drept <code>a{2}</code>) și poartă marcatorii de absorbție <code>#</code> (punct de comparație) și <code>~</code> (regiune absorbabilă); <code>DEFINE</code> și opțiunea <code>AFTER MATCH SKIP</code> nu sunt afișate. Reproducerea clauzelor așa cum au fost scrise, inclusiv cuantificatorii reticenți, repetarea de grup și opțiunea de skip, este sarcina lui <code>pg_get_viewdef()</code>, care face un efort considerabil pentru a face acest dus-întors stabil, astfel încât <code>pg_dump</code> și <code>pg_upgrade</code> să poată păstra obiectele RPR fără derivă semantică — suita de regresie din <code>rpr_explain</code> o verifică caz cu caz (vezi §4).
   </p>
 </section>
 
@@ -2826,15 +2866,15 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h2><span class="sec-num">§4.</span> Teste — harta de acoperire</h2>
 
   <p>
-    Patch-ul include cinci suite de regresie care, împreună, exercită fiecare strat descris în §3 — aproximativ 13.000 de linii de SQL, fiecare suită concentrată pe o preocupare diferită. Separarea este deliberată: ținerea preocupărilor parserului, a corectitudinii de runtime, a interacțiunilor planificatorului și a formatării ieșirii în fișiere separate face mai ușoară localizarea eșecurilor și împiedică o modificare ne-corelată dintr-un strat să invalideze accidental teste dintr-altul. Cele cinci suite sunt:
+    Patch-ul include cinci suite de regresie care, împreună, exercită fiecare strat descris în §3 — aproximativ 22.000 de linii de SQL, fiecare suită concentrată pe o preocupare diferită. Separarea este deliberată: ținerea preocupărilor parserului, a corectitudinii de runtime, a interacțiunilor planificatorului și a formatării ieșirii în fișiere separate face mai ușoară localizarea eșecurilor și împiedică o modificare ne-corelată dintr-un strat să invalideze accidental teste dintr-altul. Cele cinci suite sunt:
   </p>
 
   <dl class="transforms">
     <dt>rpr</dt>
-    <dd>Semantica de interogare end-to-end — scenarii realiste de fereastră pe date sintetice de acțiuni (formă de V, formă de W, creșteri consecutive, inversări).</dd>
+    <dd>Integrarea cu clauza WINDOW — scenarii realiste de fereastră pe date sintetice de acțiuni (formă de V, formă de W, creșteri consecutive, inversări), plus semantica navigării și erorile de restricție DEFINE.</dd>
 
     <dt>rpr_base</dt>
-    <dd>Stratul de parser — acceptarea cuvintelor-cheie, forme de sintaxă, cuantificatori, parsarea de navigare, mesaje de eroare și stabilitatea dus-întors pg_dump/pg_upgrade.</dd>
+    <dd>Stratul de parser — acceptarea cuvintelor-cheie, forme de sintaxă, cuantificatori, parsarea de navigare, mesaje de eroare și stabilitatea dus-întors pg_dump/pg_upgrade; plus un strat de planificator — optimizarea tiparelor, indicatorii de absorbție, fallback-ul optimizării, integrarea cu planificatorul.</dd>
 
     <dt>rpr_nfa</dt>
     <dd>Runtime-ul NFA — bucla în trei faze, absorbția în fiecare formă absorbabilă și cazurile-limită ale ciclului de viață al contextului.</dd>
@@ -2849,7 +2889,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.1 rpr — scenarii end-to-end</h3>
 
   <p>
-    Suita de scenarii este fața publică a setului de teste: folosește un set de date sintetice de prețuri de acțiuni de aproximativ 1.600 de rânduri și rulează interogări realiste împotriva sa — recuperare în formă de V, formă de W (dublu fund), creșteri și scăderi consecutive, tipare de inversare, partiții multi-simbol. Este singura suită în care intrările și ieșirile se citesc ca interogări pe care un utilizator le-ar putea scrie efectiv; celelalte sunt deliberat reductive, concentrate pe un singur strat la un moment dat.
+    Suita de scenarii este fața publică a setului de teste: folosește un set de date sintetice de prețuri de acțiuni de aproximativ 1.600 de rânduri și rulează interogări realiste împotriva sa — recuperare în formă de V, formă de W (dublu fund), creșteri și scăderi consecutive, tipare de inversare, partiții multi-simbol. Aceste scenarii sunt singurele teste ale căror intrări și ieșiri se citesc ca interogări pe care un utilizator le-ar putea scrie efectiv; restul fișierului, ca și celelalte suite, este reductiv — imbricarea <code>PREV</code>/<code>NEXT</code> și erorile de deplasament ne-constant, regulile de referință DEFINE și semantica deplasamentelor de navigare.
   </p>
 
   <p>
@@ -2859,17 +2899,17 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.2 rpr_base — suprafața parserului</h3>
 
   <p>
-    Suita de bază este cea mai mare și este cea mai mare dintr-un motiv: este responsabilă să dovedească faptul că fiecare bucată legală de sintaxă din §1.2 se parsează efectiv, fiecare bucată ilegală din §1.3 este respinsă cu o eroare utilă și fiecare formă acceptată supraviețuiește unui dus-întors de serializare. Cea mai mare parte a sa este structurată ca fragmente mici și concentrate — câte unul per caracteristică sintactică — în loc de interogări lungi și realiste, deoarece scopul este acoperirea, nu realismul scenariului.
+    Suita de bază este cea mai mare și este cea mai mare dintr-un motiv: este responsabilă să dovedească faptul că fiecare bucată legală de sintaxă din §1.2 se parsează efectiv, fiecare bucată ilegală din §1.3 este respinsă cu o eroare utilă și fiecare formă acceptată supraviețuiește unui dus-întors de serializare. Cea mai mare parte a sa este structurată ca fragmente mici și concentrate — câte unul per caracteristică sintactică — în loc de interogări lungi și realiste, deoarece scopul este acoperirea, nu realismul scenariului. O a doua parte, stratul de planificator, acoperă optimizarea tiparelor, afișarea și analiza indicatorilor de absorbție, fallback-ul optimizării și integrarea cu planificatorul (subinterogări, join-uri, operații pe mulțimi, sortare și grupare).
   </p>
 
   <p>
-    Testele de serializare merită atenție specială. Obiectele RPR (viziuni, viziuni materializate, ieșire pg_dump) trebuie să facă dus-întors prin reprezentarea catalogului fără derivă semantică, inclusiv subtilități precum indicatorul reticent pe un cuantificator sau forma exactă a unei expresii de navigare compuse. Un set mic de obiecte specifice serializării (viziunile <code>rpr_serial_v*</code> și tabelele lor de suport) este lăsat <em>intenționat pe loc</em> la sfârșitul rulării, astfel încât infrastructura înconjurătoare de regresie să le poată prelua și să exercite <code>pg_dump</code> și <code>pg_upgrade</code> împotriva lor. Restul schelei de testare este eliminat ca de obicei. Bug-urile prinse astfel (cum ar fi pierderea unui indicator reticent în timpul deparsării și re-parsării) apar doar când dus-întorsul este exercitat de la un capăt la altul.
+    Testele de serializare merită atenție specială. Obiectele RPR (viziuni, viziuni materializate, ieșire pg_dump) trebuie să facă dus-întors prin reprezentarea catalogului fără derivă semantică, inclusiv subtilități precum indicatorul reticent pe un cuantificator sau forma exactă a unei expresii de navigare compuse. Un set mic de obiecte specifice serializării (viziunile <code>rpr_serial_v*</code> și tabelele lor de suport) este lăsat <em>intenționat pe loc</em> la sfârșitul rulării, astfel încât infrastructura înconjurătoare de regresie să le poată prelua și să exercite <code>pg_dump</code> și <code>pg_upgrade</code> împotriva lor. Restul schelei de testare este eliminat ca de obicei. Defecte precum pierderea unui indicator reticent în timpul deparsării și re-parsării apar doar când dus-întorsul este exercitat de la un capăt la altul.
   </p>
 
   <h3>4.3 rpr_nfa — motorul de runtime</h3>
 
   <p>
-    Aceasta este suita care exercită fiecare mecanism descris în §3.5 și §3.6. Testele sale urmează un tipar consistent: un tabel de intrare ale cărui rânduri sunt tablouri booleene explicite care declară care variabile DEFINE se potrivesc la fiecare rând, asociate cu un tipar care testează un comportament specific de runtime. Idiomul tabloului boolean decuplează testul de runtime de mașinăria de evaluare DEFINE — ceea ce este testat este „dat fiind că aceste variabile se potrivesc aici, bucla NFA produce intervalul de potrivire așteptat?” în loc de „evaluează corect evaluatorul de expresii DEFINE acești booleeni?” Evaluatorul DEFINE este testat altundeva (<code>rpr_base</code> pentru parsare, <code>rpr</code> pentru comportament end-to-end).
+    Aceasta este suita care exercită fiecare mecanism descris în §3.5 și §3.6. Testele sale urmează un tipar consistent: rânduri <code>VALUES</code> inline care poartă un tablou de nume de variabile ce declară care variabile DEFINE se potrivesc la fiecare rând, asociate cu un tipar care testează un comportament specific de runtime. Idiomul tabloului decuplează testul de runtime de mașinăria de evaluare DEFINE — ceea ce este testat este „dat fiind că aceste variabile se potrivesc aici, bucla NFA produce intervalul de potrivire așteptat?” în loc de „evaluează corect evaluatorul de expresii DEFINE acești booleeni?” Evaluatorul DEFINE este testat altundeva (<code>rpr_base</code> pentru parsare, <code>rpr</code> pentru comportament end-to-end).
   </p>
 
   <p>
@@ -2919,11 +2959,11 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.4 rpr_explain — stabilitatea ieșirii</h3>
 
   <p>
-    Ieșirea EXPLAIN face parte din contractul către utilizator — instrumentele terțe (autocompletare psql, panouri de monitorizare, scrapere de jurnal) o parsează, iar modificările care par cosmetice le pot strica. Suita <code>rpr_explain</code> verifică trei lucruri:
+    Ieșirea EXPLAIN face parte din contractul către utilizator — instrumentele terțe (panouri de monitorizare, scrapere de jurnal) o parsează, iar modificările care par cosmetice le pot strica. Suita <code>rpr_explain</code> verifică trei lucruri:
   </p>
 
   <ul style="margin: 12px 0 18px 22px; line-height: 1.65;">
-    <li><strong>Contoarele NFA apar în locul potrivit</strong> — statisticile per WindowAgg (stări peak/total/merged, contexte peak/total/pruned, histograme de lungime pentru matched/mismatched/absorbed/skipped, Nav Mark Lookback și — când navigarea relativă la începutul potrivirii este în uz — Nav Mark Lookahead) toate apar sub <code>EXPLAIN ANALYZE</code> cu etichetele documentate.</li>
+    <li><strong>Contoarele NFA apar în locul potrivit</strong> — statisticile per WindowAgg (stări peak/total/merged, contexte peak/total/pruned, histograme de lungime pentru matched/mismatched/absorbed/skipped) apar sub <code>EXPLAIN ANALYZE</code> în text, JSON și XML cu etichetele documentate, iar Nav Mark Lookback și Lookahead apar exact atunci când navigarea din DEFINE le alimentează.</li>
     <li><strong>Tiparele se deparsează corect</strong> — fiecare formă de cuantificator, inclusiv variantele reticente și formele mărginite; fiecare alternare; fiecare grup; fiecare formă <code>AFTER MATCH SKIP</code>; <code>INITIAL</code>; apeluri de navigare cu deplasamente; navigare compusă. Textul deparsat trebuie să facă dus-întors prin parser nemodificat.</li>
     <li><strong>Citarea identificatorilor este corectă</strong> — variabilele de tipar și expresiile DEFINE sunt emise cu aceleași reguli de citare ca identificatorii SQL obișnuiți, astfel încât numele neobișnuite de variabile să nu strice ieșirea <code>pg_dump</code>.</li>
   </ul>
@@ -2935,12 +2975,12 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.5 rpr_integration — interacțiunile planificatorului</h3>
 
   <p>
-    Planificatorul PostgreSQL are multe optimizări care operează pe interogări de fereastră — canonicalizarea cadrului, împingerea condiției de rulare, deduplicarea ferestrelor identice, proiecția ieșirilor neutilizate, tranzițiile inverse ale agregărilor mobile — și fiecare dintre ele a fost proiectată fără RPR în minte. Majoritatea sunt nesigure de aplicat când o fereastră are o clauză <code>PATTERN</code>: cadrul face parte din contractul de potrivire, ieșirea potrivită nu mai este monotonă în vreun mod evident, iar două ferestre cu aceeași specificație, dar DEFINE-uri diferite produc rezultate cu adevărat diferite. Suita de integrare verifică faptul că fiecare dintre aceste optimizări este corect dezactivată sau ocolită pentru ferestrele RPR:
+    Planificatorul PostgreSQL are multe optimizări care operează pe interogări de fereastră — canonicalizarea cadrului, împingerea condiției de rulare, deduplicarea ferestrelor identice, proiecția ieșirilor neutilizate, tranzițiile inverse ale agregărilor mobile — și fiecare dintre ele a fost proiectată fără RPR în minte. Majoritatea sunt nesigure de aplicat când o fereastră are o clauză <code>PATTERN</code>: cadrul face parte din contractul de potrivire, ieșirea potrivită nu mai este monotonă în vreun mod evident, iar două ferestre cu aceeași specificație, dar DEFINE-uri diferite produc rezultate cu adevărat diferite. Suita de integrare verifică modul în care fiecare dintre aceste optimizări tratează ferestrele RPR — majoritatea trebuie dezactivate sau ocolite:
   </p>
 
   <dl class="transforms">
     <dt>Canonicalizarea cadrului</dt>
-    <dd>Planificatorul rescrie în mod normal <code>ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING</code> în <code>ROWS UNBOUNDED PRECEDING</code> pentru agregările monotone. Cadrul RPR este intervalul potrivirii, nu o fereastră de agregare, și trebuie să rămână textual.</dd>
+    <dd>Planificatorul rescrie în mod normal <code>ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING</code> în <code>ROWS UNBOUNDED PRECEDING</code> pentru funcțiile de fereastră independente de cadru, precum <code>row_number</code>, <code>rank</code> și <code>ntile</code>. Cadrul RPR este intervalul potrivirii, nu o fereastră de agregare, și trebuie să rămână textual.</dd>
 
     <dt>Împingerea condiției de rulare</dt>
     <dd>Un filtru monoton <code>WHERE</code> pe ieșirea unei funcții de fereastră poate fi în mod normal împins în operatorul de fereastră ca o condiție de oprire. Pentru RPR, acest lucru ar termina prematur potrivirea de tipare, putând tăia potriviri în mijlocul extinderii.</dd>
@@ -2948,18 +2988,18 @@ Nav Mark Lookahead: <count> | runtime | retain all
     <dt>Deduplicarea ferestrelor (RPR vs non-RPR)</dt>
     <dd>Două ferestre cu <code>ORDER BY</code> și cadru identice ar fi în mod normal contopite într-una. O fereastră RPR și una non-RPR nu pot împărți niciodată starea, deoarece partea RPR poartă rezultate ale potrivirii.</dd>
 
-    <dt>Deduplicarea ferestrelor (DEFINE diferit)</dt>
-    <dd>Două ferestre RPR cu același <code>PATTERN</code>, dar clauze <code>DEFINE</code> diferite, produc potriviri diferite și trebuie să rămână distincte, chiar dacă forma lor structurală este identică.</dd>
+    <dt>Deduplicarea ferestrelor (DEFINE sau SKIP diferit)</dt>
+    <dd>Două ferestre RPR cu același <code>PATTERN</code>, dar clauze <code>DEFINE</code> diferite sau un <code>AFTER MATCH SKIP</code> diferit, produc potriviri diferite și trebuie să rămână distincte, chiar dacă forma lor structurală este identică.</dd>
 
     <dt>Proiecția ieșirilor neutilizate</dt>
-    <dd>Chiar dacă interogarea înconjurătoare nu citește niciodată ieșirea pe rând a ferestrei, fereastra RPR nu poate fi eliminată: efectele secundare ale potrivitorului de tipare (care rânduri sunt în care potrivire) alimentează calculele cadrului redus în alte locuri ale planului.</dd>
+    <dd>Aceasta are voie să se aplice: când interogarea înconjurătoare nu citește niciodată ieșirea ferestrei, funcția de fereastră devine NULL, iar WindowAgg-ul ei este eliminat, lăsând numărul de rânduri neschimbat. Testele verifică faptul că coloanele citite de DEFINE ajung în continuare la WindowAgg atunci când acesta rămâne și că fereastra este păstrată atunci când valoarea sa este citită.</dd>
 
     <dt>Tranziții inverse ale agregărilor mobile</dt>
     <dd>Agregările de fereastră cu o funcție de tranziție inversă pot fi în mod normal evaluate incremental pe măsură ce cadrul se mișcă. Cadrul redus al RPR nu este o fereastră glisantă; calea de tranziție inversă ar produce rezultate greșite.</dd>
   </dl>
 
   <p>
-    Tiparul prin aceste teste este același: fiecare oferă o referință non-RPR care declanșează optimizarea (și verifică faptul că EXPLAIN o arată ca aplicată), apoi rulează o interogare RPR de formă structurală similară și verifică faptul că optimizarea <em>nu</em> este aplicată. Cele două jumătăți, împreună, dovedesc faptul că protecția din planificator face muncă reală, nu aprobă fiecare interogare fără verificare reală.
+    Cazuri suplimentare verifică faptul că estimarea costului ține cont de DEFINE, că o subinterogare care conține o fereastră RPR nu este aplatizată, că expresiile DEFINE nu ajung într-un WindowAgg superior și că <code>LIMIT</code> rămâne deasupra WindowAgg-ului; un al doilea grup rulează RPR alături de CTE-uri, join-uri, operații pe mulțimi, instrucțiuni pregătite, tabele partiționate și construcții similare. Majoritatea cazurilor protejate urmează aceeași formă: o referință care declanșează optimizarea (de obicei o interogare non-RPR, verificată în EXPLAIN), apoi o interogare RPR de formă structurală similară în care optimizarea <em>nu</em> este aplicată — pentru cazul de dedup DEFINE/SKIP, referința este formată din două ferestre RPR identice, iar cazul tranzițiilor inverse verifică ocolirea cu o agregare care scrie în jurnal, nu cu EXPLAIN. Cele două jumătăți, împreună, dovedesc faptul că protecția din planificator face muncă reală, nu aprobă fiecare interogare fără verificare reală.
   </p>
 
   <p>
@@ -3016,27 +3056,28 @@ Nav Mark Lookahead: <count> | runtime | retain all
       </div>
       <dl class="sim-legend-list">
         <dt>type</dt>
-        <dd>nume de variabilă sau unul dintre <code>BEGIN</code> / <code>END</code> (marcatoare de grup), <code>ALT</code> (start de alternare), <code>FIN</code> (tipar complet)</dd>
+        <dd>nume de variabilă (cu literele normalizate ca în <code>EXPLAIN</code>) sau unul dintre <code>BEGIN</code> / <code>END</code> (marcatoare de grup), <code>ALT</code> (start de alternare), <code>SEP</code> (încheie fiecare ramură a alternării), <code>FIN</code> (tipar complet)</dd>
         <dt>d</dt>
-        <dd>adâncimea de imbricare în grup (0 = nivel superior)</dd>
+        <dd>adâncimea de imbricare în grup (0 = nivel superior; o alternare nu adaugă un nivel)</dd>
         <dt>quant</dt>
         <dd>intervalul de repetare <code>min..max</code> &mdash; <code>∞</code> înseamnă nemărginit</dd>
         <dt>nx</dt>
-        <dd>„next” &mdash; indexul elementului la care se avansează după consumarea acestuia (<code>·</code> = niciunul)</dd>
+        <dd>„next” &mdash; indexul elementului la care se avansează după consumarea acestuia; pentru <code>ALT</code>, conținutul primei ramuri, pentru <code>SEP</code>, conținutul ramurii următoare (după alternare, pentru ultima) (<code>·</code> = niciunul)</dd>
         <dt>jp</dt>
-        <dd>„jump” &mdash; ținta ramurii. ALT înlănțuie alternativele, BEGIN sare peste un grup opțional, END buclează înapoi la corp</dd>
+        <dd>„jump” &mdash; legătura ramurii. ALT indică primul <code>SEP</code>, iar fiecare <code>SEP</code> pe următorul, BEGIN indică propriul END, END buclează înapoi la primul copil</dd>
         <dt>flags</dt>
         <dd>
           <code>rel</code> cuantificator reticent<br>
           <code>elp</code> sfârșit de grup buclabil-vid (corp nullable)<br>
+          <code>epr</code> sfârșit de grup vid-preferat (corpul preferă potrivirea vidă)<br>
           <code>rgn</code> într-o regiune absorbabilă<br>
           <code>abs</code> punct de comparație pentru absorbție
         </dd>
         <dt>markers</dt>
         <dd>
-          Sufixe afișate după un cuantificator în tiparul deparsat (vizualizare colapsată):<br>
-          <code>"</code> punct de comparație pentru absorbție (același ca indicatorul <code>abs</code>)<br>
-          <code>'</code> într-o regiune absorbabilă (același ca indicatorul <code>rgn</code>)
+          Sufixe afișate după un element și cuantificatorul său în tiparul deparsat (vizualizare colapsată), ca în <code>EXPLAIN</code>:<br>
+          <code>#</code> punct de comparație pentru absorbție (o variabilă sau un sfârșit de grup cu indicatorul <code>abs</code>)<br>
+          <code>~</code> într-o regiune absorbabilă (o variabilă sau un sfârșit de grup cu <code>rgn</code>, dar fără <code>abs</code>; <code>ALT</code> și <code>BEGIN</code> nu primesc niciun marcator)
         </dd>
       </dl>
     </div>
@@ -3051,7 +3092,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <p>
     <a class="nowrap-link" href="https://www.postgresql.org/message-id/flat/20230625.210509.1276733411677577841.t-ishii%40sranhm.sra.co.jp" target="_blank" rel="noopener">fir&nbsp;pgsql-hackers</a>
     ·
-    <a class="nowrap-link" href="https://postgr.es/m/20260502.140304.670813149418899420.ishii@postgresql.org" target="_blank" rel="noopener">cel&nbsp;mai&nbsp;recent&nbsp;patch&nbsp;(v47)</a>
+    <a class="nowrap-link" href="https://postgr.es/m/20261117.181959.2095644820042588039.ishii@postgresql.org" target="_blank" rel="noopener">cel&nbsp;mai&nbsp;recent&nbsp;patch&nbsp;(v55)</a>
     ·
     <a class="nowrap-link" href="https://commitfest.postgresql.org/patch/4460/" target="_blank" rel="noopener">commitfest&nbsp;#4460</a>
   </p>
@@ -3110,8 +3151,8 @@ Nav Mark Lookahead: <count> | runtime | retain all
     } else if (!history.state || !history.state.sim) {
       history.replaceState({ sim: true }, '', '#simulator');
     }
-    // Mark Simulator chip as active while overlay is shown.
-    chips.forEach(c => c.classList.toggle('active', c.getAttribute('href') === '#simulator'));
+    // Clear the nav chips' active state while the overlay is shown.
+    chips.forEach(c => c.classList.remove('active'));
   }
 
   function closeSim() {
@@ -3165,7 +3206,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   });
 
   // Hash routing: #simulator anywhere triggers an open.
-  // (Hero CTA, sticky nav chip, §5 launch button all point here.)
+  // (The hero CTA points here.)
   function syncFromHash() {
     if (location.hash === '#simulator') {
       openSim();
@@ -3199,27 +3240,39 @@ Nav Mark Lookahead: <count> | runtime | retain all
   const simOutput = document.getElementById('sim-output');
 
   /* ═══════════════════════════════════════════════════════════════
-     SIMULATOR — PG RPR pipeline ported from
-       src/backend/optimizer/plan/rpr.c
-       gram.y row_pattern grammar
-     1:1 port. Variable names mirror C names where reasonable.
+     SIMULATOR — the PG RPR pipeline in JavaScript, ported function by
+     function from
+       gram.y row_pattern grammar        (parser, hand-written here)
+       src/include/optimizer/rpr.h       (constants, flags)
+       src/backend/optimizer/plan/rpr.c  (optimize, scan, fill, finalize,
+                                          absorbability)
+       src/backend/executor/execRPR.c    (match / absorb / advance)
+       src/backend/commands/explain.c    (deparse for the Pattern: line)
+     Names follow the C functions.  Memory management, statistics, frame
+     boundaries, DEFINE evaluation and navigation are left out: each row
+     arrives as the set of variables that are true on it.  The row driver
+     (simStepRow) follows nodeWindowAgg.c for one partition with an
+     unbounded frame end.
   ═══════════════════════════════════════════════════════════════ */
 
   // Constants from src/include/optimizer/rpr.h
   const RPR_QUANTITY_INF      = 0x7fffffff;
+  const RPR_COUNT_INF         = RPR_QUANTITY_INF;
   const RPR_ELEMIDX_INVALID   = -1;
-  const RPR_VARID_MAX         = 251;
-  const RPR_VARID_BEGIN       = 252;
-  const RPR_VARID_END         = 253;
-  const RPR_VARID_ALT         = 254;
-  const RPR_VARID_FIN         = 255;
-  const RPR_DEPTH_MAX         = 254;
+  const RPR_VARID_MAX         = 0xEF;   // 240 variables, varId 0..239
+  const RPR_VARID_BEGIN       = 0xFB;
+  const RPR_VARID_END         = 0xFC;
+  const RPR_VARID_ALT         = 0xFD;
+  const RPR_VARID_SEP         = 0xFE;
+  const RPR_VARID_FIN         = 0xFF;
+  const RPR_DEPTH_MAX         = 255;
   const RPR_ELEMIDX_MAX       = 0x7fff;
 
   const RPR_ELEM_RELUCTANT          = 0x01;
   const RPR_ELEM_EMPTY_LOOP         = 0x02;
-  const RPR_ELEM_ABSORBABLE_BRANCH  = 0x04;
-  const RPR_ELEM_ABSORBABLE         = 0x08;
+  const RPR_ELEM_EMPTY_PREFERRED    = 0x04;
+  const RPR_ELEM_ABSORBABLE_BRANCH  = 0x08;
+  const RPR_ELEM_ABSORBABLE         = 0x10;
 
   /* ── AST node helpers ───────────────────────── */
   function rprMakeNode(kind) {
@@ -3231,6 +3284,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     if (n.children) c.children = n.children.map(rprCloneNode);
     return c;
   }
+  // equal() on RPRPatternNode
   function rprPatternEqual(a, b) {
     if (a.kind !== b.kind) return false;
     if (a.min !== b.min || a.max !== b.max) return false;
@@ -3246,7 +3300,34 @@ Nav Mark Lookahead: <count> | runtime | retain all
     return true;
   }
 
-  /* ── 1. Parser (recursive descent over gram.y row_pattern) ─── */
+  /* ── 1. Parser (recursive descent over gram.y row_pattern) ───
+     A variable is a ColId: an unquoted name is folded to lower case, a
+     double-quoted one keeps its case; reserved and type/function-name
+     keywords need quoting.  Names are truncated to NAMEDATALEN-1 bytes.
+     PERMUTE is not supported. */
+  const RPR_NON_COLID_KEYWORDS = new Set(("all analyse analyze and any array " +
+    "as asc asymmetric authorization binary both case cast check collate " +
+    "collation column concurrently constraint create cross current_catalog " +
+    "current_date current_role current_schema current_time current_timestamp " +
+    "current_user default deferrable desc distinct do else end except false " +
+    "fetch for foreign freeze from full grant group having ilike in initially " +
+    "inner intersect into is isnull join lateral leading left like limit " +
+    "localtime localtimestamp natural not notnull null offset on only or order " +
+    "outer overlaps placing primary references returning right select " +
+    "session_user similar some symmetric system_user table tablesample then to " +
+    "trailing true union unique user using variadic verbose when where window " +
+    "with").split(' '));
+  // truncate_identifier(): keep at most 63 UTF-8 bytes, whole characters only
+  function rprTruncateIdent(name) {
+    let out = '', bytes = 0;
+    for (const ch of name) {
+      const cp = ch.codePointAt(0);
+      bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+      if (bytes > 63) break;
+      out += ch;
+    }
+    return out;
+  }
   class RPRParseError extends Error {
     constructor(msg, pos) { super(msg + " (at " + pos + ")"); this.pos = pos; }
   }
@@ -3318,7 +3399,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
       }
       return prim;
     }
-    // primary -> ident | '(' alt ')'
+    // primary -> ident | "quoted ident" | '(' alt ')'
     parsePrimary() {
       this.skipWs();
       const c = this.peek();
@@ -3333,12 +3414,40 @@ Nav Mark Lookahead: <count> | runtime | retain all
         grp.children = [inner];
         return grp;
       }
-      if (c !== null && /[A-Za-z_]/.test(c)) {
+      if (c === '"') {
         const start = this.pos;
-        while (this.pos < this.s.length && /[A-Za-z0-9_]/.test(this.s[this.pos])) this.pos++;
-        const name = this.s.slice(start, this.pos);
+        let name = '';
+        this.pos++;
+        while (true) {
+          if (this.pos >= this.s.length)
+            throw new RPRParseError("identificator între ghilimele neterminat", start);
+          if (this.s[this.pos] === '"') {
+            if (this.s[this.pos + 1] === '"') { name += '"'; this.pos += 2; continue; }
+            this.pos++;
+            break;
+          }
+          name += this.s[this.pos++];
+        }
+        if (name === '')
+          throw new RPRParseError("identificator delimitat de lungime zero", start);
         const node = rprMakeNode('var');
-        node.varName = name;
+        node.varName = rprTruncateIdent(name);
+        return node;
+      }
+      if (c !== null && /[A-Za-z_\u0080-\uffff]/.test(c)) {
+        const start = this.pos;
+        while (this.pos < this.s.length &&
+               /[A-Za-z0-9_$\u0080-\uffff]/.test(this.s[this.pos])) this.pos++;
+        // downcase_identifier(): fold ASCII letters only
+        const name = this.s.slice(start, this.pos).replace(/[A-Z]/g,
+                       ch => ch.toLowerCase());
+        if (RPR_NON_COLID_KEYWORDS.has(name))
+          throw new RPRParseError("eroare de sintaxă la sau lângă \"" +
+                                  this.s.slice(start, this.pos) + "\"", start);
+        if (name === 'permute' && this.peek() === '(')
+          throw new RPRParseError("PERMUTE nu este suportat", start);
+        const node = rprMakeNode('var');
+        node.varName = rprTruncateIdent(name);
         return node;
       }
       throw new RPRParseError("se aștepta variabilă sau '('", this.pos);
@@ -3350,14 +3459,22 @@ Nav Mark Lookahead: <count> | runtime | retain all
       else if (c === '*') { node.min = 0; node.max = RPR_QUANTITY_INF; this.pos++; }
       else if (c === '?') { node.min = 0; node.max = 1; this.pos++; }
       else if (c === '{') {
+        const at = this.pos;
         this.pos++;
         this.skipWs();
         let n, m;
+        // gram.y: a lower bound may be 0 only before ',', any other bound >= 1
+        const checkBound = (v, lo) => {
+          if (v < lo || v >= RPR_QUANTITY_INF)
+            throw new RPRParseError("limita cuantificatorului trebuie să fie între " + lo +
+                                    " și " + (RPR_QUANTITY_INF - 1), at);
+        };
         if (this.peek() === ',') {
           // {,m}
           this.pos++;
           this.skipWs();
           m = this.parseInt();
+          checkBound(m, 1);
           n = 0;
           this.skipWs();
           this.consume('}');
@@ -3365,6 +3482,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
           n = this.parseInt();
           this.skipWs();
           if (this.peek() === ',') {
+            checkBound(n, 0);
             this.pos++;
             this.skipWs();
             if (this.peek() === '}') {
@@ -3372,18 +3490,18 @@ Nav Mark Lookahead: <count> | runtime | retain all
               this.pos++;
             } else {
               m = this.parseInt();
+              checkBound(m, 1);
               this.skipWs();
               this.consume('}');
             }
           } else {
+            checkBound(n, 1);
             m = n;
             this.consume('}');
           }
         }
-        if (n < 0 || m < 1 || (m !== RPR_QUANTITY_INF && n > m)) {
-          throw new RPRParseError("cuantificator invalid {" + n + "," +
-            (m === RPR_QUANTITY_INF ? "INF" : m) + "}", this.pos);
-        }
+        if (m !== RPR_QUANTITY_INF && n > m)
+          throw new RPRParseError("limita minimă a cuantificatorului nu trebuie să depășească maximul", at);
         node.min = n;
         node.max = m;
       }
@@ -3396,11 +3514,117 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
   }
 
-  /* ── 2. Optimizer (rpr.c) ───────────────────── */
-  function rprTryUnwrapSingleChild(p) {
-    if (p.children.length === 1) return p.children[0];
-    return p;
+  /* Parse-analysis checks (validateRPRPattern in parse_rpr.c), on the raw
+     tree: a GROUP adds a nesting level, SEQ and ALT do not. */
+  function rprValidate(node, depth, varNames) {
+    if (depth >= RPR_DEPTH_MAX) throw new Error("imbricarea tiparului este prea adâncă");
+    switch (node.kind) {
+      case 'var':
+        if (!varNames.includes(node.varName)) {
+          if (varNames.length > RPR_VARID_MAX)
+            throw new Error("prea multe variabile de tipar de rânduri (maxim " +
+                            (RPR_VARID_MAX + 1) + ")");
+          varNames.push(node.varName);
+        }
+        break;
+      case 'seq':
+      case 'alt':
+        for (const c of node.children) rprValidate(c, depth, varNames);
+        break;
+      case 'group':
+        for (const c of node.children) rprValidate(c, depth + 1, varNames);
+        break;
+    }
   }
+
+  /* ── 2. Optimizer (rpr.c) ───────────────────── */
+  // Rows the node always consumes, or -1 if that varies.
+  function rprNodeRowCount(node) {
+    switch (node.kind) {
+      case 'var':
+        if (node.min !== node.max) return -1;
+        return node.min;
+      case 'alt': {
+        let len = -1;
+        for (const branch of node.children) {
+          const branchLen = rprNodeRowCount(branch);
+          if (branchLen < 0 || (len >= 0 && branchLen !== len)) return -1;
+          len = branchLen;
+        }
+        return len;
+      }
+      case 'seq':
+      case 'group': {
+        let len = rprBodyRowCount(node.children);
+        if (len < 0) return -1;
+        if (node.kind === 'seq') return len;
+        if (node.min !== node.max) return -1;
+        len *= node.min;
+        if (len >= RPR_QUANTITY_INF) return -1;
+        return len;
+      }
+    }
+    return -1;
+  }
+  function rprBodyRowCount(children) {
+    let total = 0;
+    for (const child of children) {
+      const len = rprNodeRowCount(child);
+      if (len < 0) return -1;
+      total += len;
+      if (total >= RPR_QUANTITY_INF) return -1;
+    }
+    return total;
+  }
+  function rprBodyHasUniformLength(children) {
+    return rprBodyRowCount(children) >= 0;
+  }
+  function rprChildrenMatchAt(children, start, content) {
+    if (start < 0 || start + content.length > children.length) return false;
+    for (let i = 0; i < content.length; i++) {
+      if (!rprPatternEqual(children[start + i], content[i])) return false;
+    }
+    return true;
+  }
+  // The elements a GROUP stands for, as they appear in a sequence.
+  function rprGroupContent(group) {
+    let content = group.children;
+    if (content.length === 1 && content[0].kind === 'seq')
+      content = content[0].children;
+    return content;
+  }
+  function rprNodeIsNullable(node) {
+    switch (node.kind) {
+      case 'var':   return node.min === 0;
+      case 'group': return node.min === 0 || rprBodyIsNullable(node.children);
+      case 'seq':   return rprBodyIsNullable(node.children);
+      case 'alt':   return node.children.some(rprNodeIsNullable);
+    }
+    return false;
+  }
+  function rprBodyIsNullable(children) {
+    return children.every(rprNodeIsNullable);
+  }
+  function rprTryAddIteration(group) {
+    if (group.min >= RPR_QUANTITY_INF - 1) return false;
+    if (group.max !== RPR_QUANTITY_INF && group.max >= RPR_QUANTITY_INF - 1) return false;
+    group.min += 1;
+    if (group.max !== RPR_QUANTITY_INF) group.max += 1;
+    return true;
+  }
+  // Sum two quantifier bounds; null when the result does not fit.
+  function rprAddBounds(a, b) {
+    if (a.max === RPR_QUANTITY_INF || b.max === RPR_QUANTITY_INF) {
+      var newmax = RPR_QUANTITY_INF;
+    } else {
+      newmax = a.max + b.max;
+      if (newmax >= RPR_QUANTITY_INF) return null;
+    }
+    const newmin = a.min + b.min;
+    if (newmin >= RPR_QUANTITY_INF) return null;
+    return { min: newmin, max: newmax };
+  }
+
   function rprFlattenSeqChildren(children) {
     const out = [];
     for (const child of children) {
@@ -3410,141 +3634,118 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
     return out;
   }
+  // A{m1,M1} A{m2,M2} -> A{m1+m2,M1+M2}; stops at a reluctant follower.
   function rprMergeConsecutiveVars(children) {
     const out = [];
-    let prev = null;
-    for (const child of children) {
-      if (child.kind === 'var' && !child.reluctant) {
-        if (prev !== null && prev.varName === child.varName &&
-            prev.min <= RPR_QUANTITY_INF - child.min &&
-            (prev.max <= RPR_QUANTITY_INF - child.max ||
-             prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF)) {
-          prev.min += child.min;
-          if (prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF) {
-            prev.max = RPR_QUANTITY_INF;
-          } else {
-            prev.max += child.max;
-          }
-        } else {
-          if (prev !== null) out.push(prev);
-          prev = child;
+    let readpos = 0;
+    while (readpos < children.length) {
+      const node = children[readpos];
+      let runlen = 1;
+      if (node.kind === 'var' && !node.reluctant) {
+        while (readpos + runlen < children.length) {
+          const other = children[readpos + runlen];
+          if (other.kind !== 'var' || other.reluctant) break;
+          if (node.varName !== other.varName) break;
+          const sum = rprAddBounds(node, other);
+          if (!sum) break;
+          node.min = sum.min;
+          node.max = sum.max;
+          runlen++;
         }
-      } else {
-        if (prev !== null) out.push(prev);
-        out.push(child);
-        prev = null;
       }
+      out.push(node);
+      readpos += runlen;
     }
-    if (prev !== null) out.push(prev);
     return out;
   }
+  // (A B)+ (A B)+ -> (A B){2,}, only for a body of fixed row count.
   function rprMergeConsecutiveGroups(children) {
     const out = [];
-    let prev = null;
-    for (const child of children) {
-      if (child.kind === 'group' && !child.reluctant) {
-        if (prev !== null && rprPatternChildrenEqual(prev.children, child.children) &&
-            prev.min <= RPR_QUANTITY_INF - child.min &&
-            (prev.max <= RPR_QUANTITY_INF - child.max ||
-             prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF)) {
-          prev.min += child.min;
-          if (prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF) {
-            prev.max = RPR_QUANTITY_INF;
-          } else {
-            prev.max += child.max;
-          }
-        } else {
-          if (prev !== null) out.push(prev);
-          prev = child;
+    let readpos = 0;
+    while (readpos < children.length) {
+      const node = children[readpos];
+      let runlen = 1;
+      if (node.kind === 'group' && !node.reluctant) {
+        while (readpos + runlen < children.length) {
+          const other = children[readpos + runlen];
+          if (other.kind !== 'group' || other.reluctant) break;
+          if (!rprPatternChildrenEqual(node.children, other.children)) break;
+          if (!rprBodyHasUniformLength(node.children)) break;
+          const sum = rprAddBounds(node, other);
+          if (!sum) break;
+          node.min = sum.min;
+          node.max = sum.max;
+          runlen++;
         }
-      } else {
-        if (prev !== null) out.push(prev);
-        out.push(child);
-        prev = null;
       }
+      out.push(node);
+      readpos += runlen;
     }
-    if (prev !== null) out.push(prev);
     return out;
   }
+  // (A | B) (A | B) (A | B) -> (A | B){3}
   function rprMergeConsecutiveAlts(children) {
     const out = [];
-    let prev = null;
-    let count = 0;
-    function flush() {
-      if (prev === null) return;
-      if (count > 1) {
-        const grp = rprMakeNode('group');
-        grp.min = count; grp.max = count;
-        grp.children = [prev];
-        out.push(grp);
-      } else {
-        out.push(prev);
-      }
-    }
-    for (const child of children) {
-      if (child.kind === 'alt' && !child.reluctant) {
-        if (prev !== null && rprPatternChildrenEqual(prev.children, child.children)) {
+    let readpos = 0;
+    while (readpos < children.length) {
+      let node = children[readpos];
+      let count = 1;
+      if (node.kind === 'alt') {
+        while (readpos + count < children.length &&
+               rprPatternEqual(node, children[readpos + count]))
           count++;
-        } else {
-          flush();
-          prev = child;
-          count = 1;
+        if (count > 1) {
+          const grp = rprMakeNode('group');
+          grp.min = count; grp.max = count;
+          grp.children = [node];
+          node = grp;
         }
-      } else {
-        flush();
-        out.push(child);
-        prev = null;
-        count = 0;
       }
+      out.push(node);
+      readpos += count;
     }
-    flush();
     return out;
   }
+  // Fold copies of a GROUP's content before (prefix pass) and after (suffix
+  // pass) it into its quantifier.  Prefix: not for a min-0 bounded group
+  // with nullable content.  Suffix: only for content of fixed row count.
   function rprMergeGroupPrefixSuffix(children) {
-    const result = [];
-    let i = 0;
-    while (i < children.length) {
-      const child = children[i];
+    children = children.slice();
+    let writepos = 0;
+    for (let readpos = 0; readpos < children.length; readpos++) {
+      const child = children[readpos];
       if (child.kind === 'group' && !child.reluctant) {
-        let groupContent = child.children;
-        if (groupContent.length === 1 && groupContent[0].kind === 'seq') {
-          groupContent = groupContent[0].children;
-        }
-        const k = groupContent.length;
-        // PREFIX
-        while (result.length >= k && k > 0) {
-          const prefix = result.slice(result.length - k);
-          if (rprPatternChildrenEqual(prefix, groupContent) &&
-              child.min < RPR_QUANTITY_INF - 1 &&
-              (child.max === RPR_QUANTITY_INF || child.max < RPR_QUANTITY_INF - 1)) {
-            child.min += 1;
-            if (child.max !== RPR_QUANTITY_INF) child.max += 1;
-            result.length -= k;
-          } else {
-            break;
-          }
-        }
-        // SUFFIX
-        while (i + k < children.length && k > 0) {
-          const suffix = children.slice(i + 1, i + 1 + k);
-          if (suffix.length === k &&
-              rprPatternChildrenEqual(suffix, groupContent) &&
-              child.min < RPR_QUANTITY_INF - 1 &&
-              (child.max === RPR_QUANTITY_INF || child.max < RPR_QUANTITY_INF - 1)) {
-            child.min += 1;
-            if (child.max !== RPR_QUANTITY_INF) child.max += 1;
-            i += k;
-          } else {
-            break;
-          }
-        }
-        result.push(child);
-      } else {
-        result.push(child);
+        const content = rprGroupContent(child);
+        const clen = content.length;
+        while ((child.min > 0 || child.max === RPR_QUANTITY_INF ||
+                !rprBodyIsNullable(content)) &&
+               rprChildrenMatchAt(children.slice(0, writepos), writepos - clen, content) &&
+               rprTryAddIteration(child))
+          writepos -= clen;
       }
-      i++;
+      children[writepos++] = child;
     }
-    return result;
+    children.length = writepos;
+
+    writepos = 0;
+    let readpos = 0;
+    const n = children.length;
+    while (readpos < n) {
+      const child = children[readpos];
+      let runlen = 1;
+      if (child.kind === 'group' && !child.reluctant) {
+        const content = rprGroupContent(child);
+        const clen = content.length;
+        while (rprBodyHasUniformLength(content) &&
+               rprChildrenMatchAt(children, readpos + runlen, content) &&
+               rprTryAddIteration(child))
+          runlen += clen;
+      }
+      children[writepos++] = child;
+      readpos += runlen;
+    }
+    children.length = writepos;
+    return children;
   }
   function rprOptimizeSeq(p) {
     p.children = rprFlattenSeqChildren(p.children);
@@ -3552,16 +3753,23 @@ Nav Mark Lookahead: <count> | runtime | retain all
     p.children = rprMergeConsecutiveGroups(p.children);
     p.children = rprMergeConsecutiveAlts(p.children);
     p.children = rprMergeGroupPrefixSuffix(p.children);
-    return rprTryUnwrapSingleChild(p);
+    p.children = rprMergeConsecutiveGroups(p.children);   // second look
+    if (p.children.length === 1) return p.children[0];
+    return p;
   }
-  function rprFlattenAltChildren(children) {
-    const out = [];
+  // Splice nested alternatives in place, looking through GROUP{1,1}.
+  function rprFlattenAltChildren(flattened, children) {
     for (const child of children) {
-      const opt = rprOptimizePattern(child);
-      if (opt.kind === 'alt') out.push(...opt.children);
-      else out.push(opt);
+      let inner = child;
+      while (inner.kind === 'group' && inner.min === 1 && inner.max === 1)
+        inner = inner.children[0];
+      if (inner.kind === 'alt') {
+        rprFlattenAltChildren(flattened, inner.children);
+        continue;
+      }
+      flattened.push(rprOptimizePattern(child));
     }
-    return out;
+    return flattened;
   }
   function rprRemoveDuplicateAlternatives(children) {
     const out = [];
@@ -3571,46 +3779,48 @@ Nav Mark Lookahead: <count> | runtime | retain all
     return out;
   }
   function rprOptimizeAlt(p) {
-    p.children = rprFlattenAltChildren(p.children);
+    p.children = rprFlattenAltChildren([], p.children);
     p.children = rprRemoveDuplicateAlternatives(p.children);
-    return rprTryUnwrapSingleChild(p);
-  }
-  function rprTryMultiplyQuantifiers(p) {
-    if (p.reluctant) return p;
-    if (p.children.length !== 1) return p;
-    const child = p.children[0];
-    if ((child.kind !== 'var' && child.kind !== 'group') || child.reluctant) return p;
-    // Case 1: both unbounded
-    if (child.max === RPR_QUANTITY_INF && p.max === RPR_QUANTITY_INF) {
-      const newMin = child.min * p.min;
-      if (newMin >= RPR_QUANTITY_INF) return p;
-      child.min = newMin;
-      child.max = RPR_QUANTITY_INF;
-      return child;
-    }
-    // Case 2/3: outer exact OR child {1,1}
-    if (child.max !== RPR_QUANTITY_INF &&
-        (p.min === p.max || (child.min === 1 && child.max === 1))) {
-      const newMin = p.min * child.min;
-      if (newMin >= RPR_QUANTITY_INF) return p;
-      let newMax;
-      if (p.max === RPR_QUANTITY_INF) {
-        newMax = RPR_QUANTITY_INF;
-      } else {
-        newMax = p.max * child.max;
-        if (newMax >= RPR_QUANTITY_INF) return p;
-      }
-      child.min = newMin;
-      child.max = newMax;
-      return child;
-    }
+    if (p.children.length === 1) return p.children[0];
     return p;
   }
+  // (child{p,q}){m,n} -> child{p*m,q*n} when the counts stay contiguous and
+  // the preferred match does not change.
+  function rprTryMultiplyQuantifiers(p) {
+    if (p.reluctant) return p;
+    const child = p.children[0];
+    if ((child.kind !== 'var' && child.kind !== 'group') || child.reluctant) return p;
+    if (child.min !== child.max && child.kind === 'group' &&
+        !rprBodyHasUniformLength(child.children))
+      return p;
+    let safe;
+    if (p.min === p.max || child.min === 0) {
+      safe = true;
+    } else {
+      const touch = (child.max === RPR_QUANTITY_INF) ||
+        (child.min <= Math.max(p.min, 1) * (child.max - child.min) + 1);
+      const zeroOk = (p.min >= 1 || child.min <= 1);
+      const orderOk = (child.min <= 1 || child.max === RPR_QUANTITY_INF);
+      safe = touch && zeroOk && orderOk;
+    }
+    if (!safe) return p;
+    const newMin = p.min * child.min;
+    if (newMin >= RPR_QUANTITY_INF) return p;
+    let newMax;
+    if (p.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF) {
+      newMax = RPR_QUANTITY_INF;
+    } else {
+      newMax = p.max * child.max;
+      if (newMax >= RPR_QUANTITY_INF) return p;
+    }
+    child.min = newMin;
+    child.max = newMax;
+    return child;
+  }
   function rprTryUnwrapGroup(p) {
-    if (p.children.length !== 1) return p;
     const child = p.children[0];
     if (p.min === 1 && p.max === 1) return child;
-    if (child.kind === 'var' && child.min === 1 && child.max === 1 && !child.reluctant) {
+    if (child.kind === 'var' && child.min === 1 && child.max === 1) {
       child.min = p.min;
       child.max = p.max;
       child.reluctant = p.reluctant;
@@ -3625,13 +3835,16 @@ Nav Mark Lookahead: <count> | runtime | retain all
     return rprTryUnwrapGroup(p);
   }
   function rprOptimizePattern(p) {
+    // A fixed count leaves reluctance nothing to decide.
+    if (p.min === p.max) p.reluctant = false;
+    let result = p;
     switch (p.kind) {
-      case 'var':   return p;
-      case 'seq':   return rprOptimizeSeq(p);
-      case 'alt':   return rprOptimizeAlt(p);
-      case 'group': return rprOptimizeGroup(p);
+      case 'seq':   result = rprOptimizeSeq(p); break;
+      case 'alt':   result = rprOptimizeAlt(p); break;
+      case 'group': result = rprOptimizeGroup(p); break;
     }
-    return p;
+    if (result.min === result.max) result.reluctant = false;
+    return result;
   }
 
   /* ── 3. Compiler: scan / allocate / fill / finalize ─────── */
@@ -3645,27 +3858,23 @@ Nav Mark Lookahead: <count> | runtime | retain all
     switch (node.kind) {
       case 'var':
         count.v++;
-        if (!varNames.includes(node.varName)) {
-          if (varNames.length >= RPR_VARID_MAX) throw new Error("prea multe variabile de tipar");
-          varNames.push(node.varName);
-        }
+        if (!varNames.includes(node.varName)) varNames.push(node.varName);
         break;
       case 'seq':
-        for (const c of node.children) {
+        for (const c of node.children)
           rprScanRecursive(c, varNames, count, depth, maxDepth);
-        }
         break;
       case 'group':
         if (node.min !== 1 || node.max !== 1) count.v++;
-        for (const c of node.children) {
+        for (const c of node.children)
           rprScanRecursive(c, varNames, count, depth + 1, maxDepth);
-        }
         if (node.min !== 1 || node.max !== 1) count.v++;
         break;
       case 'alt':
-        count.v++;
+        count.v++;                              // ALT
         for (const c of node.children) {
-          rprScanRecursive(c, varNames, count, depth + 1, maxDepth);
+          count.v++;                            // its SEP
+          rprScanRecursive(c, varNames, count, depth, maxDepth);
         }
         break;
     }
@@ -3684,6 +3893,8 @@ Nav Mark Lookahead: <count> | runtime | retain all
     if (idx < 0) throw new Error("variabilă negăsită: " + name);
     return idx;
   }
+  // Each fill returns the construct's empty-match flags (EMPTY_LOOP when
+  // nullable, EMPTY_PREFERRED when its preferred derivation is empty).
   function rprFillVar(node, pat, idxRef, depth) {
     const e = pat.elements[idxRef.v];
     e.varId = rprGetVarId(pat, node.varName);
@@ -3694,13 +3905,20 @@ Nav Mark Lookahead: <count> | runtime | retain all
     e.jump = RPR_ELEMIDX_INVALID;
     if (node.reluctant) e.flags |= RPR_ELEM_RELUCTANT;
     idxRef.v++;
-    return node.min === 0;
+    let flags = 0;
+    if (node.min === 0) {
+      flags |= RPR_ELEM_EMPTY_LOOP;
+      if (node.reluctant) flags |= RPR_ELEM_EMPTY_PREFERRED;
+    }
+    return flags;
   }
+  // BEGIN.jump -> own END; END.jump -> first child; END carries the body's
+  // empty-match bits.
   function rprFillGroup(node, pat, idxRef, depth) {
     const hasMarker = (node.min !== 1 || node.max !== 1);
     let beginIdx = -1;
     let groupStartIdx = idxRef.v;
-    let bodyNullable = true;
+    let bodyFlags = RPR_ELEM_EMPTY_LOOP | RPR_ELEM_EMPTY_PREFERRED;
     if (hasMarker) {
       const e = pat.elements[idxRef.v];
       beginIdx = idxRef.v;
@@ -3708,17 +3926,13 @@ Nav Mark Lookahead: <count> | runtime | retain all
       e.depth = depth;
       e.min = node.min;
       e.max = node.max;
-      e.next = RPR_ELEMIDX_INVALID;
-      e.jump = RPR_ELEMIDX_INVALID;
       if (node.reluctant) e.flags |= RPR_ELEM_RELUCTANT;
       idxRef.v++;
       groupStartIdx = idxRef.v;
     }
-    for (const c of node.children) {
-      if (!rprFill(c, pat, idxRef, depth + 1)) bodyNullable = false;
-    }
+    for (const c of node.children)
+      bodyFlags &= rprFill(c, pat, idxRef, depth + 1);
     if (hasMarker) {
-      const beginElem = pat.elements[beginIdx];
       const endElem = pat.elements[idxRef.v];
       endElem.varId = RPR_VARID_END;
       endElem.depth = depth;
@@ -3727,48 +3941,71 @@ Nav Mark Lookahead: <count> | runtime | retain all
       endElem.next = RPR_ELEMIDX_INVALID;
       endElem.jump = groupStartIdx;
       if (node.reluctant) endElem.flags |= RPR_ELEM_RELUCTANT;
-      if (bodyNullable) endElem.flags |= RPR_ELEM_EMPTY_LOOP;
+      endElem.flags |= bodyFlags;
+      pat.elements[beginIdx].jump = idxRef.v;
       idxRef.v++;
-      beginElem.jump = idxRef.v;
     }
-    return node.min === 0 || bodyNullable;
+    let result = bodyFlags;
+    if (node.min === 0) {
+      result |= RPR_ELEM_EMPTY_LOOP;
+      if (node.reluctant) result |= RPR_ELEM_EMPTY_PREFERRED;
+    }
+    return result;
   }
+  // ALT at the ALT's own depth; every branch ends with a SEP.
+  //   ALT.next -> first branch, ALT.jump -> first SEP,
+  //   SEP.next -> next branch (post-ALT on the last), SEP.jump -> next SEP.
   function rprFillAlt(node, pat, idxRef, depth) {
-    const altElem = pat.elements[idxRef.v];
+    const altIdx = idxRef.v;
+    const altElem = pat.elements[altIdx];
     altElem.varId = RPR_VARID_ALT;
     altElem.depth = depth;
     altElem.min = 1;
     altElem.max = 1;
-    altElem.next = RPR_ELEMIDX_INVALID;
-    altElem.jump = RPR_ELEMIDX_INVALID;
     idxRef.v++;
+    altElem.next = idxRef.v;
     const branchStarts = [];
     const branchEnds = [];
-    let anyNullable = false;
+    let altFlags = 0;
+    let firstFlags = null;
     for (const branch of node.children) {
       branchStarts.push(idxRef.v);
-      if (rprFill(branch, pat, idxRef, depth + 1)) anyNullable = true;
+      const bf = rprFill(branch, pat, idxRef, depth);
+      altFlags |= (bf & RPR_ELEM_EMPTY_LOOP);
+      if (firstFlags === null) firstFlags = bf;
       branchEnds.push(idxRef.v - 1);
-    }
-    for (let i = 0; i < branchStarts.length - 1; i++) {
-      pat.elements[branchStarts[i]].jump = branchStarts[i + 1];
+      const sep = pat.elements[idxRef.v];
+      sep.varId = RPR_VARID_SEP;
+      sep.depth = depth;
+      sep.min = 1;
+      sep.max = 1;
+      sep.next = RPR_ELEMIDX_INVALID;
+      sep.jump = RPR_ELEMIDX_INVALID;
+      idxRef.v++;
     }
     const afterAltIdx = idxRef.v;
+    altElem.jump = branchEnds[0] + 1;
     for (let bi = 0; bi < branchEnds.length; bi++) {
       const endPos = branchEnds[bi];
       const branchStart = branchStarts[bi];
+      const sepIdx = endPos + 1;
+      if (bi + 1 < branchEnds.length) {
+        pat.elements[sepIdx].jump = branchEnds[bi + 1] + 1;
+        pat.elements[sepIdx].next = branchStarts[bi + 1];
+      } else {
+        pat.elements[sepIdx].jump = RPR_ELEMIDX_INVALID;
+        pat.elements[sepIdx].next = afterAltIdx;
+      }
       if (pat.elements[endPos].next !== RPR_ELEMIDX_INVALID) {
         const oldTarget = pat.elements[endPos].next;
         for (let j = branchStart; j <= endPos; j++) {
-          if (pat.elements[j].next === oldTarget) {
-            pat.elements[j].next = afterAltIdx;
-          }
+          if (pat.elements[j].next === oldTarget) pat.elements[j].next = afterAltIdx;
         }
       } else {
         pat.elements[endPos].next = afterAltIdx;
       }
     }
-    return anyNullable;
+    return altFlags | (firstFlags & RPR_ELEM_EMPTY_PREFERRED);
   }
   function rprFill(node, pat, idxRef, depth) {
     switch (node.kind) {
@@ -3776,17 +4013,16 @@ Nav Mark Lookahead: <count> | runtime | retain all
       case 'group': return rprFillGroup(node, pat, idxRef, depth);
       case 'alt':   return rprFillAlt(node, pat, idxRef, depth);
       case 'seq': {
-        let allNullable = true;
-        for (const c of node.children) {
-          if (!rprFill(c, pat, idxRef, depth)) allNullable = false;
-        }
-        return allNullable;
+        let flags = RPR_ELEM_EMPTY_LOOP | RPR_ELEM_EMPTY_PREFERRED;
+        for (const c of node.children) flags &= rprFill(c, pat, idxRef, depth);
+        return flags;
       }
     }
-    return false;
+    return 0;
   }
   function rprFinalize(pat) {
     const finIdx = pat.numElements - 1;
+    pat.isAbsorbable = false;
     for (let i = 0; i < finIdx; i++) {
       const e = pat.elements[i];
       if (e.next === RPR_ELEMIDX_INVALID) {
@@ -3803,83 +4039,68 @@ Nav Mark Lookahead: <count> | runtime | retain all
     finElem.jump = RPR_ELEMIDX_INVALID;
   }
 
-  /* ── 4. Absorbability ───────────────────── */
+  /* ── 4. Absorbability (computeAbsorbability in rpr.c) ───── */
   function rprElemIsVar(e)       { return e.varId <= RPR_VARID_MAX; }
   function rprElemIsBegin(e)     { return e.varId === RPR_VARID_BEGIN; }
   function rprElemIsEnd(e)       { return e.varId === RPR_VARID_END; }
   function rprElemIsAlt(e)       { return e.varId === RPR_VARID_ALT; }
+  function rprElemIsSep(e)       { return e.varId === RPR_VARID_SEP; }
   function rprElemIsFin(e)       { return e.varId === RPR_VARID_FIN; }
   function rprElemIsReluctant(e) { return (e.flags & RPR_ELEM_RELUCTANT) !== 0; }
   function rprElemCanSkip(e)     { return e.min === 0; }
+  function rprElemIsUnbounded(e) { return e.max === RPR_QUANTITY_INF; }
+  function rprElemCanLoop(e, count) { return rprElemIsUnbounded(e) || count < e.max; }
+  function rprElemCanExit(e, count) { return count >= e.min; }
   function rprElemIsAbsorbableBranch(e) { return (e.flags & RPR_ELEM_ABSORBABLE_BRANCH) !== 0; }
+  function rprElemIsAbsorbable(e) { return (e.flags & RPR_ELEM_ABSORBABLE) !== 0; }
   function rprElemCanEmptyLoop(e) { return (e.flags & RPR_ELEM_EMPTY_LOOP) !== 0; }
+  function rprElemIsEmptyPreferred(e) { return (e.flags & RPR_ELEM_EMPTY_PREFERRED) !== 0; }
 
-  function rprIsFixedLengthChildren(pat, idx, scopeDepth) {
-    let e = pat.elements[idx];
-    while (e.depth === scopeDepth) {
-      if (rprElemIsVar(e)) {
-        if (e.min !== e.max) return false;
-      } else if (rprElemIsBegin(e)) {
-        const childIdx = e.next;
-        if (!rprIsFixedLengthChildren(pat, childIdx, scopeDepth + 1)) return false;
-        // Walk to END at scopeDepth
-        let walker = pat.elements[e.next];
-        while (walker.depth > scopeDepth) walker = pat.elements[walker.next];
-        if (walker.min !== walker.max) return false;
-        e = walker; // continue from END
-      } else {
-        return false; // ALT inside group: not supported
-      }
-      if (e.next === RPR_ELEMIDX_INVALID) break;
-      e = pat.elements[e.next];
+  // Every element between BEGIN and its END is fixed-length and not an ALT.
+  function rprIsFixedLengthChildren(pat, beginIdx) {
+    const endIdx = pat.elements[beginIdx].jump;
+    for (let i = beginIdx + 1; i < endIdx; i++) {
+      const e = pat.elements[i];
+      if (rprElemIsAlt(e)) return false;
+      if (e.min !== e.max) return false;
     }
     return true;
   }
   function rprIsUnboundedStart(pat, idx) {
     const elem = pat.elements[idx];
-    const startDepth = elem.depth;
+    if (!rprElemIsUnbounded(elem) || rprElemIsReluctant(elem)) return false;
     // Case 1: simple unbounded VAR
-    if (rprElemIsVar(elem) && elem.max === RPR_QUANTITY_INF && !rprElemIsReluctant(elem)) {
+    if (rprElemIsVar(elem)) {
       elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH | RPR_ELEM_ABSORBABLE;
       return true;
     }
-    // Case 2: unbounded GROUP with fixed-length children
-    if (!rprIsFixedLengthChildren(pat, idx, startDepth)) return false;
-    let e = pat.elements[idx];
-    while (e.depth >= startDepth) {
-      if (e.next === RPR_ELEMIDX_INVALID) return false;
-      e = pat.elements[e.next];
-    }
-    if (e.depth === startDepth - 1 && rprElemIsEnd(e) &&
-        e.max === RPR_QUANTITY_INF && !rprElemIsReluctant(e)) {
-      // Set ABSORBABLE_BRANCH on all children, ABSORBABLE on END only
-      let walker = elem;
-      while (!(rprElemIsEnd(walker) && walker.depth < startDepth)) {
-        walker.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
-        if (walker.next === RPR_ELEMIDX_INVALID) break;
-        if (rprElemIsEnd(walker) && walker.depth === startDepth - 1) break;
-        walker = pat.elements[walker.next];
-      }
-      walker.flags |= RPR_ELEM_ABSORBABLE_BRANCH | RPR_ELEM_ABSORBABLE;
-      return true;
-    }
-    return false;
+    // Case 2: unbounded GROUP (elem is its BEGIN) with fixed-length children
+    if (!rprIsFixedLengthChildren(pat, idx)) return false;
+    const endIdx = elem.jump;
+    for (let i = idx + 1; i < endIdx; i++)
+      pat.elements[i].flags |= RPR_ELEM_ABSORBABLE_BRANCH;
+    pat.elements[endIdx].flags |= RPR_ELEM_ABSORBABLE_BRANCH | RPR_ELEM_ABSORBABLE;
+    return true;
   }
-  function rprComputeAbsorbabilityRecursive(pat, startIdx, has) {
-    const elem = pat.elements[startIdx];
+  function rprComputeAbsorbabilityRecursive(pat, idx, has) {
+    const elem = pat.elements[idx];
     if (rprElemIsAlt(elem)) {
-      let branchIdx = elem.next;
-      while (branchIdx !== RPR_ELEMIDX_INVALID && branchIdx < pat.numElements) {
+      // each branch via the SEP chain
+      let branch = elem.next;
+      let sepIdx = elem.jump;
+      while (sepIdx !== RPR_ELEMIDX_INVALID) {
         const branchAbs = { v: false };
-        const branchFirst = pat.elements[branchIdx];
-        if (branchFirst.depth <= elem.depth) break;
-        rprComputeAbsorbabilityRecursive(pat, branchIdx, branchAbs);
+        rprComputeAbsorbabilityRecursive(pat, branch, branchAbs);
         if (branchAbs.v) has.v = true;
-        branchIdx = branchFirst.jump;
+        const sepElem = pat.elements[sepIdx];
+        branch = sepElem.next;
+        sepIdx = sepElem.jump;
       }
       if (has.v) elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
     } else if (rprElemIsBegin(elem)) {
-      if (rprIsUnboundedStart(pat, elem.next)) {
+      // a reluctant group is never an absorbable region
+      if (rprElemIsReluctant(elem)) return;
+      if (rprIsUnboundedStart(pat, idx)) {
         has.v = true;
         elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
       } else {
@@ -3887,8 +4108,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
         if (has.v) elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
       }
     } else {
-      // VAR
-      if (rprIsUnboundedStart(pat, startIdx)) has.v = true;
+      if (rprIsUnboundedStart(pat, idx)) has.v = true;
     }
   }
   function rprComputeAbsorbability(pat) {
@@ -3897,9 +4117,13 @@ Nav Mark Lookahead: <count> | runtime | retain all
     pat.isAbsorbable = has.v;
   }
 
-  /* ── 5. Driver: text → compiled pattern ────── */
-  function simBuildPattern(text) {
+  /* ── 5. Driver: text → compiled pattern ──────
+     absorb=false compiles as for SKIP TO NEXT ROW: buildRPRPattern only
+     runs the absorbability analysis under SKIP PAST LAST ROW (with an
+     unbounded frame end). */
+  function simBuildPattern(text, absorb) {
     const ast = new RPRParser(text).parse();
+    rprValidate(ast, 0, []);
     const optimized = rprOptimizePattern(rprCloneNode(ast));
     const scan = rprScan(optimized);
     const pat = {
@@ -3914,7 +4138,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     const idxRef = { v: 0 };
     rprFill(optimized, pat, idxRef, 0);
     rprFinalize(pat);
-    rprComputeAbsorbability(pat);
+    if (absorb !== false) rprComputeAbsorbability(pat);
     return { ast, optimized, pat };
   }
 
@@ -3930,39 +4154,68 @@ Nav Mark Lookahead: <count> | runtime | retain all
   let simPat = null;
   let simVars = [];
   let simRowNum = 0;            // rows already applied (1-based for next)
-  let simContexts = [];         // ordered list of all contexts ever created
+  let simContexts = [];         // contexts shown (dead/absorbed dropped next row)
+  let simCtxByRow = [];         // every context ever created, by start row
   let simCtxIdSeq = 0;
   let simRowHistory = [];       // per-row fired vars (for header display)
+  let simSkipPastLast = true;   // AFTER MATCH SKIP PAST LAST ROW
+  let nfaVisitedEnds = new Set();   // cycle guard, cleared per old state
 
   // ---------------------------------------------------------------------
-  // NFA execution engine — ported from src/backend/executor/execRPR.c.
-  // Simplifications: absorption phase skipped, lex-order FIN early-prune
-  // simplified. Core Match/Advance with cycle detection and dedup follow
-  // PG semantics so the displayed contexts/states match what PG produces.
+  // NFA execution engine — ported from src/backend/executor/execRPR.c:
+  // match (nfa_match), absorb (nfa_update_absorption_flags,
+  // nfa_absorb_contexts), advance (nfa_advance and its per-element
+  // handlers) and SKIP PAST LAST ROW pruning.  A state also records its
+  // classifier (the variable each consumed row matched) for display.
   // ---------------------------------------------------------------------
 
   function nfaMakeCounts() {
-    return new Array(simPat.maxDepth + 1).fill(0);
+    return new Array(simPat.maxDepth).fill(0);
   }
-  function nfaCloneState(s) {
+  // nfa_state_clone: isAbsorbable = source && target in absorbable region
+  function nfaStateClone(s, elemIdx) {
     return {
-      elemIdx: s.elemIdx,
+      elemIdx: elemIdx,
       counts: s.counts.slice(),
-      isAbsorbable: s.isAbsorbable,
+      isAbsorbable: s.isAbsorbable &&
+        rprElemIsAbsorbableBranch(simPat.elements[elemIdx]),
       classifier: s.classifier.slice()
     };
   }
-  function nfaCountsEq(a, b) {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  // nfa_state_exit_to: clear the exited depth, move to target, count an
+  // arrival at an END as one iteration.
+  function nfaStateExitTo(state, depth, targetIdx) {
+    state.counts[depth] = 0;
+    state.elemIdx = targetIdx;
+    const target = simPat.elements[targetIdx];
+    state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(target);
+    if (rprElemIsEnd(target) && state.counts[target.depth] < RPR_COUNT_INF)
+      state.counts[target.depth]++;
+    return target;
+  }
+  // nfa_states_equal: same element, same counts[0..depth]
+  function nfaStatesEqual(a, b) {
+    if (a.elemIdx !== b.elemIdx) return false;
+    const n = simPat.elements[a.elemIdx].depth + 1;
+    for (let i = 0; i < n; i++) if (a.counts[i] !== b.counts[i]) return false;
     return true;
   }
+  function nfaAppendStateUnique(ctx, state) {
+    for (const s of ctx.states) if (nfaStatesEqual(s, state)) return;
+    ctx.states.push(state);
+  }
+  // FIN reached: the first arrival in one advance is the preferred one;
+  // matchUpdated makes every less-preferred path stop.
+  function nfaAddMatchedState(ctx, state, currentPos) {
+    ctx.matchedState = state;
+    ctx.endRow = currentPos;
+    ctx.matchUpdated = true;
+  }
   function nfaCreateContext(startRow) {
-    const elem0 = simPat.elements[0];
     const init = {
       elemIdx: 0,
       counts: nfaMakeCounts(),
-      isAbsorbable: rprElemIsAbsorbableBranch(elem0),
+      isAbsorbable: simPat.isAbsorbable,
       classifier: []
     };
     const ctx = {
@@ -3972,8 +4225,9 @@ Nav Mark Lookahead: <count> | runtime | retain all
       endRow: -1,
       states: [init],
       matchedState: null,
-      hasAbsorbable: rprElemIsAbsorbableBranch(elem0),
-      allAbsorbable: false
+      matchUpdated: false,
+      hasAbsorbable: simPat.isAbsorbable,
+      allAbsorbable: simPat.isAbsorbable
     };
     nfaAdvance(ctx, startRow - 1);
     nfaUpdateStatus(ctx);
@@ -3981,8 +4235,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   }
   function nfaUpdateStatus(ctx) {
     if (ctx.states.length === 0) {
-      // No more alive states: finalize.
-      // matchedState = greedy winner; none = dead.
+      // No more alive states: the last recorded match stands, or none.
       ctx.status = ctx.matchedState ? 'accepted' : 'dead';
     } else {
       // Still alive — may have a pending candidate match (greedy extending).
@@ -3990,40 +4243,37 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
   }
 
-  // ---- Match phase ----------------------------------------------------
+  // ---- Match phase (nfa_match) ----------------------------------------
+  // fired === null forces every VAR to mismatch (partition end).
   function nfaMatch(ctx, fired) {
+    const els = simPat.elements;
     const out = [];
     for (const state of ctx.states) {
-      const elem = simPat.elements[state.elemIdx];
-      if (!rprElemIsVar(elem)) { out.push(state); continue; }
+      const elem = els[state.elemIdx];
       const name = simPat.varNames[elem.varId];
-      if (fired.indexOf(name) === -1) continue; // state dies
-      // Increment count, append to classifier
+      if (fired === null || fired.indexOf(name) === -1) continue; // state dies
       const depth = elem.depth;
       let count = state.counts[depth];
-      if (count < RPR_QUANTITY_INF) count++;
+      if (count < RPR_COUNT_INF) count++;
       state.counts[depth] = count;
       state.classifier.push(name);
-      // END-chain inline advance (mirrors nfa_match in execRPR.c)
-      if (rprElemIsAbsorbableBranch(elem) &&
-          (elem.flags & RPR_ELEM_ABSORBABLE) === 0 &&
-          count >= elem.max &&
-          rprElemIsEnd(simPat.elements[elem.next])) {
-        let endElem = simPat.elements[elem.next];
+      // VAR at max with END next: walk the END chain to the comparison point
+      if (rprElemIsAbsorbableBranch(elem) && !rprElemIsAbsorbable(elem) &&
+          count >= elem.max && rprElemIsEnd(els[elem.next])) {
+        let endElem = els[elem.next];
         let endDepth = endElem.depth;
         let endCount = state.counts[endDepth];
-        if (endCount < RPR_QUANTITY_INF) endCount++;
+        if (endCount < RPR_COUNT_INF) endCount++;
         state.elemIdx = elem.next;
         state.counts[endDepth] = endCount;
-        while (rprElemIsAbsorbableBranch(endElem) &&
-               (endElem.flags & RPR_ELEM_ABSORBABLE) === 0 &&
-               endCount >= endElem.max &&
-               rprElemIsEnd(simPat.elements[endElem.next])) {
-          const outerEnd = simPat.elements[endElem.next];
+        state.counts[depth] = 0;
+        while (rprElemIsAbsorbableBranch(endElem) && !rprElemIsAbsorbable(endElem) &&
+               endCount >= endElem.max && rprElemIsEnd(els[endElem.next])) {
+          const outerEnd = els[endElem.next];
           const outerDepth = outerEnd.depth;
           let outerCount = state.counts[outerDepth];
           state.counts[endDepth] = 0;
-          if (outerCount < RPR_QUANTITY_INF) outerCount++;
+          if (outerCount < RPR_COUNT_INF) outerCount++;
           state.elemIdx = endElem.next;
           state.counts[outerDepth] = outerCount;
           endElem = outerEnd; endDepth = outerDepth; endCount = outerCount;
@@ -4038,186 +4288,164 @@ Nav Mark Lookahead: <count> | runtime | retain all
   function nfaAdvance(ctx, currentPos) {
     const oldStates = ctx.states;
     ctx.states = [];
-    for (const state of oldStates) {
-      const visited = new Set();
-      const beforeMatch = ctx.matchedState;
-      nfaAdvanceState(ctx, state, currentPos, visited);
-      // Greedy lex-order: once FIN is newly reached from this state's DFS,
-      // remaining old states have worse lexical order — prune them.
-      // Mirrors nfa_advance() early-termination in execRPR.c.
-      if (ctx.matchedState !== beforeMatch) break;
+    ctx.matchUpdated = false;
+    for (let i = 0; i < oldStates.length; i++) {
+      nfaVisitedEnds.clear();
+      nfaAdvanceState(ctx, oldStates[i], currentPos);
+      // A FIN reached here outranks every remaining old state.
+      if (ctx.matchUpdated) break;
     }
   }
-  function nfaAdvanceState(ctx, state, currentPos, visited) {
-    if (state.elemIdx < 0 || state.elemIdx >= simPat.elements.length) return;
-    const elem = simPat.elements[state.elemIdx];
-    if (!rprElemIsVar(elem)) {
-      if (visited.has(state.elemIdx)) return; // epsilon cycle
-      visited.add(state.elemIdx);
-    }
-    if (rprElemIsFin(elem))      { ctx.matchedState = state; ctx.endRow = currentPos; }
-    else if (rprElemIsAlt(elem)) { nfaAdvanceAlt(ctx, state, elem, currentPos, visited); }
-    else if (rprElemIsBegin(elem)) { nfaAdvanceBegin(ctx, state, elem, currentPos, visited); }
-    else if (rprElemIsEnd(elem)) { nfaAdvanceEnd(ctx, state, elem, currentPos, visited); }
-    else                          { nfaAdvanceVar(ctx, state, elem, currentPos, visited); }
-  }
-  function nfaRouteToElem(ctx, state, currentPos, visited) {
-    const next = simPat.elements[state.elemIdx];
-    if (rprElemIsVar(next)) {
-      let skipState = null;
-      if (rprElemCanSkip(next)) {
-        skipState = nfaCloneState(state);
-        skipState.elemIdx = next.next;
+  function nfaAdvanceState(ctx, state, currentPos) {
+    // Cycle guard: only a nullable END is marked, so a hit is an empty
+    // iteration.  At or above min leave the group; below min fall through.
+    if (nfaVisitedEnds.has(state.elemIdx)) {
+      const hit = simPat.elements[state.elemIdx];
+      if (rprElemCanExit(hit, state.counts[hit.depth])) {
+        const nextElem = nfaStateExitTo(state, hit.depth, hit.next);
+        nfaRouteToElem(ctx, state, nextElem, currentPos);
+        return;
       }
-      nfaAddStateUnique(ctx, state, visited);
-      if (skipState) nfaAdvanceState(ctx, skipState, currentPos, visited);
+    }
+    const elem = simPat.elements[state.elemIdx];
+    if (rprElemCanEmptyLoop(elem)) nfaVisitedEnds.add(state.elemIdx);
+    if (rprElemIsFin(elem))        nfaAddMatchedState(ctx, state, currentPos);
+    else if (rprElemIsAlt(elem))   nfaAdvanceAlt(ctx, state, elem, currentPos);
+    else if (rprElemIsBegin(elem)) nfaAdvanceBegin(ctx, state, elem, currentPos);
+    else if (rprElemIsEnd(elem))   nfaAdvanceEnd(ctx, state, elem, currentPos);
+    else                           nfaAdvanceVar(ctx, state, elem, currentPos);
+  }
+  // nfa_route_to_elem: park on a VAR (with its skip path if optional),
+  // otherwise keep expanding.  A reluctant optional VAR tries the skip first.
+  function nfaRouteToElem(ctx, state, target, currentPos) {
+    if (rprElemIsVar(target)) {
+      let skipState = null;
+      if (rprElemCanSkip(target)) {
+        skipState = nfaStateClone(state, target.next);
+        nfaStateExitTo(skipState, target.depth, target.next);
+      }
+      if (skipState && rprElemIsReluctant(target)) {
+        nfaAdvanceState(ctx, skipState, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaAppendStateUnique(ctx, state);
+      } else {
+        nfaAppendStateUnique(ctx, state);
+        if (skipState) nfaAdvanceState(ctx, skipState, currentPos);
+      }
     } else {
-      nfaAdvanceState(ctx, state, currentPos, visited);
+      nfaAdvanceState(ctx, state, currentPos);
     }
   }
-  function nfaAddStateUnique(ctx, state, visited) {
-    if (visited.has(state.elemIdx)) return;
-    visited.add(state.elemIdx);
-    // Monotonic: once out of absorbable region, stays out.
-    state.isAbsorbable = state.isAbsorbable &&
-      rprElemIsAbsorbableBranch(simPat.elements[state.elemIdx]);
-    for (const s of ctx.states) {
-      if (s.elemIdx === state.elemIdx && nfaCountsEq(s.counts, state.counts)) return;
-    }
-    ctx.states.push(state);
-  }
-  function nfaAdvanceAlt(ctx, state, elem, currentPos, visited) {
-    let altIdx = elem.next;
-    while (altIdx >= 0 && altIdx < simPat.elements.length) {
-      const altElem = simPat.elements[altIdx];
-      if (altElem.depth <= elem.depth) break;
-      const branch = nfaCloneState(state);
-      branch.elemIdx = altIdx;
-      nfaAdvanceState(ctx, branch, currentPos, visited);
-      altIdx = altElem.jump;
+  // Branches in order through the SEP chain; stop once one has matched.
+  function nfaAdvanceAlt(ctx, state, elem, currentPos) {
+    let branchStart = elem.next;
+    let sepIdx = elem.jump;
+    while (sepIdx !== RPR_ELEMIDX_INVALID) {
+      nfaAdvanceState(ctx, nfaStateClone(state, branchStart), currentPos);
+      if (ctx.matchUpdated) break;
+      const sepElem = simPat.elements[sepIdx];
+      branchStart = sepElem.next;
+      sepIdx = sepElem.jump;
     }
   }
-  function nfaAdvanceBegin(ctx, state, elem, currentPos, visited) {
-    state.counts[elem.depth] = 0;
+  // nfa_mark_group_entered: an END reached in the DFS after entering
+  // through BEGIN is an empty iteration, so mark a nullable END now.
+  function nfaMarkGroupEntered(begin) {
+    if (rprElemCanEmptyLoop(simPat.elements[begin.jump]))
+      nfaVisitedEnds.add(begin.jump);
+  }
+  function nfaAdvanceBegin(ctx, state, elem, currentPos) {
+    const els = simPat.elements;
+    const skipIdx = els[elem.jump].next;   // leave through END.next
     let skipState = null;
-    if (elem.min === 0) {
-      skipState = nfaCloneState(state);
-      skipState.elemIdx = elem.jump;
+    if (rprElemCanSkip(elem)) {
+      skipState = nfaStateClone(state, skipIdx);
+      nfaStateExitTo(skipState, elem.depth, skipIdx);
     }
     if (skipState && rprElemIsReluctant(elem)) {
-      const beforeMatch = ctx.matchedState;
-      nfaAdvanceState(ctx, skipState, currentPos, visited);
-      // If skip path found FIN, don't enter group (shorter match wins for reluctant)
-      if (ctx.matchedState !== beforeMatch) return;
+      nfaRouteToElem(ctx, skipState, els[skipIdx], currentPos);
+      if (ctx.matchUpdated) return;
+      nfaMarkGroupEntered(elem);
       state.elemIdx = elem.next;
-      nfaAdvanceState(ctx, state, currentPos, visited);
+      nfaRouteToElem(ctx, state, els[state.elemIdx], currentPos);
     } else {
+      nfaMarkGroupEntered(elem);
       state.elemIdx = elem.next;
-      nfaAdvanceState(ctx, state, currentPos, visited);
-      if (skipState) nfaAdvanceState(ctx, skipState, currentPos, visited);
+      nfaRouteToElem(ctx, state, els[state.elemIdx], currentPos);
+      if (ctx.matchUpdated) return;
+      if (skipState) nfaRouteToElem(ctx, skipState, els[skipIdx], currentPos);
     }
   }
-  function nfaAdvanceEnd(ctx, state, elem, currentPos, visited) {
+  function nfaAdvanceEnd(ctx, state, elem, currentPos) {
+    const els = simPat.elements;
     const depth = elem.depth;
     const count = state.counts[depth];
-    if (count < elem.min) {
-      // Fast-forward path for nullable bodies (e.g. (A?){2,3}).
-      // Primary loop-back path and fast-forward diverge from same point,
-      // so snapshot before modifying state. Mirrors execRPR.c nfa_advance_end.
-      let ffState = null;
-      if (rprElemCanEmptyLoop(elem))
-        ffState = nfaCloneState(state);
-      // Primary: loop back for real matches
-      for (let d = depth + 1; d < simPat.maxDepth + 1; d++) state.counts[d] = 0;
-      state.elemIdx = elem.jump;
-      nfaRouteToElem(ctx, state, currentPos, visited);
-      // Fast-forward: skip directly to exit with count treated as satisfied
-      if (ffState) {
-        ffState.counts[depth] = 0;
-        ffState.elemIdx = elem.next;
-        const ffNext = simPat.elements[ffState.elemIdx];
-        ffState.isAbsorbable = ffState.isAbsorbable && rprElemIsAbsorbableBranch(ffNext);
-        if (rprElemIsEnd(ffNext) && ffState.counts[ffNext.depth] < RPR_QUANTITY_INF)
-          ffState.counts[ffNext.depth]++;
-        nfaRouteToElem(ctx, ffState, currentPos, visited);
+    if (!rprElemCanExit(elem, count)) {
+      // Below min: loop back; a nullable body may also fast-forward out,
+      // first when the body prefers the empty match.
+      let ffState = null, nextElem = null;
+      if (rprElemCanEmptyLoop(elem)) {
+        ffState = nfaStateClone(state, state.elemIdx);
+        nextElem = nfaStateExitTo(ffState, depth, elem.next);
       }
-    } else if (elem.max !== RPR_QUANTITY_INF && count >= elem.max) {
+      state.elemIdx = elem.jump;
+      const jumpElem = els[state.elemIdx];
+      if (ffState && rprElemIsEmptyPreferred(elem)) {
+        nfaRouteToElem(ctx, ffState, nextElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
+      } else {
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
+        if (ctx.matchUpdated) return;
+        if (ffState) nfaRouteToElem(ctx, ffState, nextElem, currentPos);
+      }
+    } else if (!rprElemCanLoop(elem, count)) {
       // Must exit
-      state.counts[depth] = 0;
-      state.elemIdx = elem.next;
-      const next = simPat.elements[state.elemIdx];
-      state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(next);
-      if (rprElemIsEnd(next) && state.counts[next.depth] < RPR_QUANTITY_INF)
-        state.counts[next.depth]++;
-      nfaRouteToElem(ctx, state, currentPos, visited);
+      const nextElem = nfaStateExitTo(state, depth, elem.next);
+      nfaRouteToElem(ctx, state, nextElem, currentPos);
     } else {
-      // Both: loop or exit
-      const exitState = nfaCloneState(state);
-      exitState.counts[depth] = 0;
-      exitState.elemIdx = elem.next;
-      const exitNext = simPat.elements[exitState.elemIdx];
-      exitState.isAbsorbable = exitState.isAbsorbable && rprElemIsAbsorbableBranch(exitNext);
-      if (rprElemIsEnd(exitNext) && exitState.counts[exitNext.depth] < RPR_QUANTITY_INF)
-        exitState.counts[exitNext.depth]++;
-      for (let d = depth + 1; d < simPat.maxDepth + 1; d++) state.counts[d] = 0;
+      // Loop or exit: greedy loops first, reluctant exits first
+      const exitState = nfaStateClone(state, elem.next);
+      const nextElem = nfaStateExitTo(exitState, depth, elem.next);
       state.elemIdx = elem.jump;
+      const jumpElem = els[state.elemIdx];
       if (rprElemIsReluctant(elem)) {
-        const beforeMatch = ctx.matchedState;
-        nfaRouteToElem(ctx, exitState, currentPos, visited);
-        if (ctx.matchedState !== beforeMatch) return;
-        nfaRouteToElem(ctx, state, currentPos, visited);
+        nfaRouteToElem(ctx, exitState, nextElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
       } else {
-        nfaRouteToElem(ctx, state, currentPos, visited);
-        nfaRouteToElem(ctx, exitState, currentPos, visited);
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaRouteToElem(ctx, exitState, nextElem, currentPos);
       }
     }
   }
-  function nfaAdvanceVar(ctx, state, elem, currentPos, visited) {
+  function nfaAdvanceVar(ctx, state, elem, currentPos) {
     const depth = elem.depth;
     const count = state.counts[depth];
-    const canLoop = (elem.max === RPR_QUANTITY_INF || count < elem.max);
-    const canExit = (count >= elem.min);
+    const canLoop = rprElemCanLoop(elem, count);
+    const canExit = rprElemCanExit(elem, count);
     if (canLoop && canExit) {
-      const reluctant = rprElemIsReluctant(elem);
-      if (reluctant) {
-        const exitState = nfaCloneState(state);
-        exitState.counts[depth] = 0;
-        exitState.elemIdx = elem.next;
-        const next = simPat.elements[exitState.elemIdx];
-        exitState.isAbsorbable = exitState.isAbsorbable && rprElemIsAbsorbableBranch(next);
-        if (rprElemIsEnd(next) && exitState.counts[next.depth] < RPR_QUANTITY_INF)
-          exitState.counts[next.depth]++;
-        const beforeMatch = ctx.matchedState;
-        nfaRouteToElem(ctx, exitState, currentPos, visited);
-        // Exit found FIN → don't loop (shorter match preferred for reluctant)
-        if (ctx.matchedState !== beforeMatch) return;
-        nfaAddStateUnique(ctx, state, visited);
+      if (rprElemIsReluctant(elem)) {
+        const exitState = nfaStateClone(state, elem.next);
+        const nextElem = nfaStateExitTo(exitState, depth, elem.next);
+        nfaRouteToElem(ctx, exitState, nextElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaAppendStateUnique(ctx, state);
       } else {
-        const loopClone = nfaCloneState(state);
-        nfaAddStateUnique(ctx, loopClone, visited);
-        state.counts[depth] = 0;
-        state.elemIdx = elem.next;
-        const next = simPat.elements[state.elemIdx];
-        state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(next);
-        if (rprElemIsEnd(next) && state.counts[next.depth] < RPR_QUANTITY_INF)
-          state.counts[next.depth]++;
-        nfaRouteToElem(ctx, state, currentPos, visited);
+        nfaAppendStateUnique(ctx, nfaStateClone(state, state.elemIdx));
+        const nextElem = nfaStateExitTo(state, depth, elem.next);
+        nfaRouteToElem(ctx, state, nextElem, currentPos);
       }
-    } else if (canLoop) {
-      nfaAddStateUnique(ctx, state, visited);
-    } else if (canExit) {
-      state.counts[depth] = 0;
-      state.elemIdx = elem.next;
-      const next = simPat.elements[state.elemIdx];
-      state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(next);
-      if (rprElemIsEnd(next) && state.counts[next.depth] < RPR_QUANTITY_INF)
-        state.counts[next.depth]++;
-      nfaRouteToElem(ctx, state, currentPos, visited);
+    } else if (!canExit) {
+      nfaAppendStateUnique(ctx, state);
+    } else {
+      const nextElem = nfaStateExitTo(state, depth, elem.next);
+      nfaRouteToElem(ctx, state, nextElem, currentPos);
     }
   }
 
-  // ---- Absorption phase (Phase 2) -------------------------------------
-  function rprElemIsAbsorbable(e) { return (e.flags & RPR_ELEM_ABSORBABLE) !== 0; }
+  // ---- Absorption phase -----------------------------------------------
   function nfaUpdateAbsorptionFlags(ctx) {
     // Monotonic: once hasAbsorbable goes false, it stays false.
     if (!ctx.hasAbsorbable) { ctx.allAbsorbable = false; return; }
@@ -4226,6 +4454,8 @@ Nav Mark Lookahead: <count> | runtime | retain all
     for (const s of ctx.states) {
       if (s.isAbsorbable) has = true; else all = false;
     }
+    // A recorded match makes the context non-absorbable.
+    if (ctx.matchedState) all = false;
     ctx.hasAbsorbable = has;
     ctx.allAbsorbable = all;
   }
@@ -4244,17 +4474,19 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
     return true;
   }
+  function nfaIsLive(c) {
+    return c.status !== 'dead' && c.status !== 'absorbed';
+  }
   function nfaAbsorbContexts() {
     if (!simPat.isAbsorbable) return;
-    for (const c of simContexts)
-      if (c.status === 'alive') nfaUpdateAbsorptionFlags(c);
-    // Newest first; try to absorb into any older alive context
+    for (const c of simContexts) if (nfaIsLive(c)) nfaUpdateAbsorptionFlags(c);
+    // Newest first; absorb into an older in-progress context
     for (let i = simContexts.length - 1; i >= 0; i--) {
       const ctx = simContexts[i];
-      if (ctx.status !== 'alive' || !ctx.allAbsorbable) continue;
+      if (!nfaIsLive(ctx) || ctx.states.length === 0 || !ctx.allAbsorbable) continue;
       for (let j = i - 1; j >= 0; j--) {
         const older = simContexts[j];
-        if (older.status !== 'alive' || !older.hasAbsorbable) continue;
+        if (!nfaIsLive(older) || older.states.length === 0 || !older.hasAbsorbable) continue;
         if (nfaStatesCovered(older, ctx)) {
           ctx.status = 'absorbed';
           ctx.absorbedBy = older.id;
@@ -4269,18 +4501,108 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
   }
 
+  // ---- One row for every context (ExecRPRProcessRow) -------------------
+  // fired: names of the variables true on the row; null ends the partition
+  // (ExecRPRFinalizeAllContexts).  The context for the new row is started
+  // first, as nodeWindowAgg.c does after the previous row.
+  function simStepRow(fired) {
+    if (fired === null) {
+      for (const ctx of simContexts) {
+        if (!nfaIsLive(ctx) || ctx.states.length === 0) continue;
+        nfaMatch(ctx, null);
+        nfaAdvance(ctx, simRowNum);
+        nfaUpdateStatus(ctx);
+      }
+      return;
+    }
+    simRowNum += 1;
+    const rowIdx = simRowNum;
+    simContexts = simContexts.filter(nfaIsLive);
+    const fresh = nfaCreateContext(rowIdx);
+    simContexts.push(fresh);
+    simCtxByRow[rowIdx] = fresh;
+
+    // 1. Match
+    for (const ctx of simContexts) {
+      if (!nfaIsLive(ctx) || ctx.states.length === 0) continue;
+      // Snapshot classifiers BEFORE match so we can show how far this
+      // context got if every state dies on this row.
+      const before = ctx.states.map(s => ({
+        classifier: s.classifier.slice(),
+        nextVar: simPat.varNames[simPat.elements[s.elemIdx].varId] || null
+      }));
+      nfaMatch(ctx, fired);
+      if (ctx.states.length === 0) {
+        ctx.lastSnapshot = before;
+        ctx.failedRow = rowIdx;
+        ctx.failedFired = fired.slice();
+      }
+    }
+    // 2. Absorb
+    nfaAbsorbContexts();
+    // 3. Advance, then SKIP PAST LAST ROW frees the contexts inside a match
+    for (let i = 0; i < simContexts.length; i++) {
+      const ctx = simContexts[i];
+      if (!nfaIsLive(ctx)) continue;
+      if (ctx.states.length > 0) {
+        nfaAdvance(ctx, rowIdx);
+        if (ctx.matchUpdated && simSkipPastLast) {
+          for (let j = i + 1; j < simContexts.length; j++) {
+            const other = simContexts[j];
+            if (!nfaIsLive(other)) continue;
+            if (other.startRow > ctx.endRow) break;
+            other.status = 'dead';
+            other.skippedBy = ctx.id;
+            other.states = [];
+          }
+        }
+      }
+      nfaUpdateStatus(ctx);
+    }
+  }
+
   function simEsc(s) {
     return String(s).replace(/[&<>"']/g, c => ({
       '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
     }[c]));
   }
 
+  // Keywords that quote_identifier() quotes (reserved, column-name and
+  // type/function-name keywords from kwlist.h).
+  const SIM_QUOTED_KEYWORDS = new Set((
+    'all analyse analyze and any array as asc asymmetric authorization between ' +
+    'bigint binary bit boolean both case cast char character check coalesce ' +
+    'collate collation column concurrently constraint create cross ' +
+    'current_catalog current_date current_role current_schema current_time ' +
+    'current_timestamp current_user dec decimal default deferrable desc distinct ' +
+    'do else end except exists extract false fetch float for foreign freeze from ' +
+    'full grant greatest group grouping having ilike in initially inner inout int ' +
+    'integer intersect interval into is isnull join json json_array ' +
+    'json_arrayagg json_exists json_object json_objectagg json_query json_scalar ' +
+    'json_serialize json_table json_value lateral leading least left like limit ' +
+    'localtime localtimestamp merge_action national natural nchar none normalize ' +
+    'not notnull null nullif numeric offset on only or order out outer overlaps ' +
+    'overlay placing position precision primary real references returning right ' +
+    'row select session_user setof similar smallint some substring symmetric ' +
+    'system_user table tablesample then time timestamp to trailing treat trim ' +
+    'true union unique user using values varchar variadic verbose when where ' +
+    'window with xmlattributes xmlconcat xmlelement xmlexists xmlforest ' +
+    'xmlnamespaces xmlparse xmlpi xmlroot xmlserialize xmltable').split(' '));
+  // quote_pattern_variable(): quote_identifier() plus "permute"
+  function simQuoteVar(name) {
+    if (/^[a-z_][a-z0-9_$]*$/.test(name) && !SIM_QUOTED_KEYWORDS.has(name) &&
+        name !== 'permute')
+      return name;
+    return '"' + name.replace(/"/g, '""') + '"';
+  }
+
   function simElemTypeLabel(e) {
     if (rprElemIsBegin(e)) return 'BEGIN';
     if (rprElemIsEnd(e))   return 'END';
     if (rprElemIsAlt(e))   return 'ALT';
+    if (rprElemIsSep(e))   return 'SEP';
     if (rprElemIsFin(e))   return 'FIN';
-    return simPat.varNames[e.varId] || ('var#' + e.varId);
+    return simQuoteVar(simPat.varNames[e.varId]);
   }
   function simQuantStr(min, max) {
     if (min === 1 && max === 1) return '1..1';
@@ -4291,11 +4613,12 @@ Nav Mark Lookahead: <count> | runtime | retain all
     const parts = [];
     if (flags & RPR_ELEM_RELUCTANT)         parts.push('rel');
     if (flags & RPR_ELEM_EMPTY_LOOP)        parts.push('elp');
+    if (flags & RPR_ELEM_EMPTY_PREFERRED)   parts.push('epr');
     if (flags & RPR_ELEM_ABSORBABLE_BRANCH) parts.push('rgn');
     if (flags & RPR_ELEM_ABSORBABLE)        parts.push('abs');
     return parts.join(' ');
   }
-  // ---- Deparse: flat NFA → pattern string (mirrors deparse_rpr_pattern in explain.c)
+  // ---- Deparse: flat NFA → pattern string (deparse_rpr_pattern in explain.c)
   function simAppendQuant(parts, elem) {
     if (elem.min === 0 && elem.max === RPR_QUANTITY_INF) parts.push('*');
     else if (elem.min === 1 && elem.max === RPR_QUANTITY_INF) parts.push('+');
@@ -4303,96 +4626,76 @@ Nav Mark Lookahead: <count> | runtime | retain all
     else if (elem.max === RPR_QUANTITY_INF) parts.push('{' + elem.min + ',}');
     else if (elem.min === elem.max && elem.min !== 1) parts.push('{' + elem.min + '}');
     else if (elem.min !== 1 || elem.max !== 1) parts.push('{' + elem.min + ',' + elem.max + '}');
-    if (rprElemIsReluctant(elem)) {
-      if (elem.min === 1 && elem.max === 1) parts.push('{1}');
-      parts.push('?');
-    }
-    if (rprElemIsAbsorbable(elem)) parts.push('"');
-    else if (rprElemIsAbsorbableBranch(elem)) parts.push("'");
+    if (rprElemIsReluctant(elem)) parts.push('?');
+    // # comparison point, ~ absorbable region
+    if (rprElemIsAbsorbable(elem)) parts.push('#');
+    else if (rprElemIsAbsorbableBranch(elem)) parts.push('~');
   }
-  function simDeparseElements(pat, ctx, groupDepth, altSeps) {
-    while (ctx.idx < pat.elements.length) {
-      const elem = pat.elements[ctx.idx];
-      if (rprElemIsFin(elem)) break;
-      if (rprElemIsEnd(elem) && elem.depth === groupDepth) break;
-      const sepPos = altSeps.indexOf(ctx.idx);
-      if (sepPos !== -1) {
-        while (ctx.prevDepth > elem.depth) { ctx.buf.push(')'); ctx.prevDepth--; }
-        ctx.buf.push(' | ');
-        ctx.needSpace = false;
-        altSeps.splice(sepPos, 1);
+  function simDeparseSeq(pat, start, limit, buf) {
+    let i = start;
+    let first = true;
+    while (i < limit && !rprElemIsFin(pat.elements[i])) {
+      if (!first) buf.push(' ');
+      first = false;
+      i = simDeparseNode(pat, i, limit, buf);
+    }
+  }
+  function simDeparseNode(pat, idx, limit, buf) {
+    const elem = pat.elements[idx];
+    if (rprElemIsVar(elem)) {
+      buf.push(simQuoteVar(pat.varNames[elem.varId]));
+      simAppendQuant(buf, elem);
+      return idx + 1;
+    }
+    if (rprElemIsBegin(elem)) {
+      const end = simMatchEnd(pat, idx);
+      const loneAlt = (idx + 1 < end && rprElemIsAlt(pat.elements[idx + 1]) &&
+                       simAltScopeEnd(pat, idx + 1) === end);
+      if (loneAlt) {
+        simDeparseNode(pat, idx + 1, end, buf);
+      } else {
+        buf.push('(');
+        simDeparseSeq(pat, idx + 1, end, buf);
+        buf.push(')');
       }
-      if (rprElemIsAlt(elem)) simDeparseAlt(pat, ctx, altSeps);
-      else if (rprElemIsBegin(elem)) simDeparseGroup(pat, ctx);
-      else if (rprElemIsVar(elem)) simDeparseVar(pat, ctx, altSeps);
-      else ctx.idx++;
+      simAppendQuant(buf, pat.elements[end]);
+      return end + 1;
     }
+    // ALT: "( b1 | b2 | ... )", each branch up to its SEP
+    const altEnd = simAltScopeEnd(pat, idx);
+    let branchStart = elem.next;
+    let sepIdx = elem.jump;
+    let first = true;
+    buf.push('(');
+    while (sepIdx !== RPR_ELEMIDX_INVALID) {
+      const sepElem = pat.elements[sepIdx];
+      if (!first) buf.push(' | ');
+      first = false;
+      simDeparseSeq(pat, branchStart, sepIdx, buf);
+      branchStart = sepElem.next;
+      sepIdx = sepElem.jump;
+    }
+    buf.push(')');
+    return altEnd;
   }
-  function simDeparseGroup(pat, ctx) {
-    const begin = pat.elements[ctx.idx];
-    const childDepth = begin.depth + 1;
-    let singleAlt = false;
-    if (ctx.idx + 1 < pat.elements.length && rprElemIsAlt(pat.elements[ctx.idx + 1])) {
-      singleAlt = true;
-      for (let j = ctx.idx + 2; j < pat.elements.length; j++) {
-        const e = pat.elements[j];
-        if (rprElemIsEnd(e) && e.depth === begin.depth) break;
-        if (e.depth <= childDepth) { singleAlt = false; break; }
-      }
+  function simMatchEnd(pat, beginIdx) {
+    const d = pat.elements[beginIdx].depth;
+    for (let i = beginIdx + 1; i < pat.numElements; i++) {
+      const e = pat.elements[i];
+      if (rprElemIsEnd(e) && e.depth === d) return i;
     }
-    if (!singleAlt) {
-      if (ctx.needSpace) ctx.buf.push(' ');
-      ctx.buf.push('(');
-      ctx.needSpace = false;
-    }
-    ctx.prevDepth = childDepth;
-    ctx.idx++;
-    simDeparseElements(pat, ctx, begin.depth, []);
-    const end = pat.elements[ctx.idx];
-    while (ctx.prevDepth > end.depth + 1) { ctx.buf.push(')'); ctx.prevDepth--; }
-    if (!singleAlt) ctx.buf.push(')');
-    simAppendQuant(ctx.buf, end);
-    ctx.prevDepth = end.depth;
-    ctx.needSpace = true;
-    ctx.idx++;
+    return -1;
   }
-  function simDeparseAlt(pat, ctx, altSeps) {
-    const elem = pat.elements[ctx.idx];
-    while (ctx.prevDepth > elem.depth) { ctx.buf.push(')'); ctx.prevDepth--; ctx.needSpace = true; }
-    while (ctx.prevDepth < elem.depth) {
-      if (ctx.needSpace) ctx.buf.push(' ');
-      ctx.buf.push('(');
-      ctx.prevDepth++;
-      ctx.needSpace = false;
-    }
-    if (elem.next !== RPR_ELEMIDX_INVALID) {
-      const firstElem = pat.elements[elem.next];
-      if (firstElem.jump !== RPR_ELEMIDX_INVALID) altSeps.push(firstElem.jump);
-    }
-    if (elem.jump !== RPR_ELEMIDX_INVALID) altSeps.push(elem.jump);
-    ctx.idx++;
-  }
-  function simDeparseVar(pat, ctx, altSeps) {
-    const elem = pat.elements[ctx.idx];
-    while (ctx.prevDepth < elem.depth) {
-      if (ctx.needSpace) ctx.buf.push(' ');
-      ctx.buf.push('(');
-      ctx.prevDepth++;
-      ctx.needSpace = false;
-    }
-    while (ctx.prevDepth > elem.depth) { ctx.buf.push(')'); ctx.prevDepth--; }
-    if (ctx.needSpace) ctx.buf.push(' ');
-    ctx.buf.push(pat.varNames[elem.varId]);
-    simAppendQuant(ctx.buf, elem);
-    ctx.needSpace = true;
-    if (elem.jump !== RPR_ELEMIDX_INVALID) altSeps.push(elem.jump);
-    ctx.idx++;
+  function simAltScopeEnd(pat, idx) {
+    let sepIdx = pat.elements[idx].jump;
+    while (pat.elements[sepIdx].jump !== RPR_ELEMIDX_INVALID)
+      sepIdx = pat.elements[sepIdx].jump;
+    return sepIdx + 1;
   }
   function simDeparsePattern(pat) {
-    const ctx = { idx: 0, buf: [], prevDepth: 0, needSpace: false };
-    simDeparseElements(pat, ctx, -1, []);
-    while (ctx.prevDepth > 0) { ctx.buf.push(')'); ctx.prevDepth--; }
-    return ctx.buf.join('');
+    const buf = [];
+    simDeparseSeq(pat, 0, pat.numElements, buf);
+    return buf.join('');
   }
 
   // Tap the compiled-NFA box itself to collapse/expand it.
@@ -4416,7 +4719,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
       const nxt = (e.next === RPR_ELEMIDX_INVALID) ? '·' : String(e.next);
       const jmp = (e.jump === RPR_ELEMIDX_INVALID) ? '·' : String(e.jump);
       return String(i).padStart(W_IDX) + ' ' +
-             simEsc(simElemTypeLabel(e)).padEnd(W_TYPE) +
+             simEsc((simElemTypeLabel(e) + ' ').padEnd(W_TYPE)) +
              String(e.depth).padEnd(W_DEPTH) +
              simQuantStr(e.min, e.max).padEnd(W_QUANT) +
              nxt.padEnd(W_NEXT) +
@@ -4492,54 +4795,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     const fired = Array.from(list.querySelectorAll('.sim-var.is-selected'))
       .map(b => b.dataset.var);
     simRowHistory.push(fired);
-    simRowNum += 1;
-    const rowIdx = simRowNum;
-
-    // Drop contexts killed (dead) or absorbed in the previous turn.
-    simContexts = simContexts.filter(c => c.status !== 'dead' && c.status !== 'absorbed');
-
-    // PAST LAST ROW: at every row position, attempt a new match unless
-    // already covered by an accepted match. Contexts run in parallel and
-    // are pruned after a match completes.
-    let coveredUpTo = 0;
-    for (const c of simContexts)
-      if (c.status === 'accepted' && c.endRow > coveredUpTo) coveredUpTo = c.endRow;
-    if (rowIdx > coveredUpTo) simContexts.push(nfaCreateContext(rowIdx));
-
-    // Process the row across all alive contexts.
-    for (const ctx of simContexts) {
-      if (ctx.status !== 'alive') continue;
-      // Snapshot classifiers BEFORE match so we can show how far this
-      // context got if every state dies on this row.
-      const before = ctx.states.map(s => ({
-        classifier: s.classifier.slice(),
-        nextVar: simPat.varNames[simPat.elements[s.elemIdx].varId] || null
-      }));
-      nfaMatch(ctx, fired);
-      if (ctx.states.length === 0) {
-        ctx.lastSnapshot = before;
-        ctx.failedRow = rowIdx;
-        ctx.failedFired = fired.slice();
-      }
-    }
-    nfaAbsorbContexts();
-    for (const ctx of simContexts) {
-      if (ctx.status !== 'alive') continue;
-      nfaAdvance(ctx, rowIdx);
-      nfaUpdateStatus(ctx);
-    }
-    // Prune contexts started within an earlier accepted match's range
-    // (lex-leftmost preferment).  Includes contexts that accepted in the
-    // same step — without this, concurrent accepts both render as matched.
-    for (const acc of simContexts) {
-      if (acc.status !== 'accepted') continue;
-      for (const other of simContexts) {
-        if (other === acc) continue;
-        if (other.status !== 'alive' && other.status !== 'accepted') continue;
-        if (other.startRow > acc.startRow && other.startRow <= acc.endRow)
-          other.status = 'dead';
-      }
-    }
+    simStepRow(fired);
 
     list.querySelectorAll('.sim-var.is-selected')
       .forEach(b => b.classList.remove('is-selected'));
@@ -4563,8 +4819,9 @@ Nav Mark Lookahead: <count> | runtime | retain all
             ? 'rândul ' + ctx.startRow
             : 'rândurile ' + ctx.startRow + '–' + simRowNum);
       const tag = ctx.status === 'accepted'              ? 'potrivit'
-                : ctx.status === 'dead'                  ? 'mort'
                 : ctx.status === 'absorbed'              ? 'absorbit → ctx#' + ctx.absorbedBy
+                : ctx.status === 'dead' && ctx.skippedBy    ? 'sărit → ctx#' + ctx.skippedBy
+                : ctx.status === 'dead'                  ? 'mort'
                 : (ctx.status === 'alive' && ctx.matchedState) ? 'activ · candidat'
                                                                : 'activ';
       let lines = '';
@@ -4653,6 +4910,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     simRowNum = 0;
     simRowHistory = [];
     simContexts = [];
+    simCtxByRow = [];
     simCtxIdSeq = 0;
     simRenderSession();
   }

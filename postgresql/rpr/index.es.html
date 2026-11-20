@@ -1337,7 +1337,7 @@
   "image": "https://assam258-5892.github.io/postgresql/rpr/card.png",
   "inLanguage": "es",
   "datePublished": "2026-05-03",
-  "dateModified": "2026-05-03",
+  "dateModified": "2026-11-20",
   "author": [
     {
       "@type": "Person",
@@ -1422,7 +1422,7 @@
     Recorrido guiado por ISO/IEC 19075-5 · SQL R020 en PostgreSQL — qué se construyó, qué queda aún por escribir y cómo funciona realmente.
   </p>
   <div class="hero-lead">
-    Material complementario al póster expuesto en PGConf.dev 2026.<br>Repase el estándar, siga los ejemplos resueltos, explore el diseño y, finalmente, ejecute un simulador NFA en vivo con sus propios patrones.<br>Discusión: <a class="nowrap-link" href="https://www.postgresql.org/message-id/flat/20230625.210509.1276733411677577841.t-ishii%40sranhm.sra.co.jp" target="_blank" rel="noopener">hilo&nbsp;pgsql-hackers</a> · <a class="nowrap-link" href="https://postgr.es/m/20260502.140304.670813149418899420.ishii@postgresql.org" target="_blank" rel="noopener">último&nbsp;parche&nbsp;(v47)</a> · <a class="nowrap-link" href="https://commitfest.postgresql.org/patch/4460/" target="_blank" rel="noopener">commitfest&nbsp;#4460</a>.
+    Material complementario al póster expuesto en PGConf.dev 2026.<br>Repase el estándar, siga los ejemplos resueltos, explore el diseño y, finalmente, ejecute un simulador NFA en vivo con sus propios patrones.<br>Discusión: <a class="nowrap-link" href="https://www.postgresql.org/message-id/flat/20230625.210509.1276733411677577841.t-ishii%40sranhm.sra.co.jp" target="_blank" rel="noopener">hilo&nbsp;pgsql-hackers</a> · <a class="nowrap-link" href="https://postgr.es/m/20261117.181959.2095644820042588039.ishii@postgresql.org" target="_blank" rel="noopener">último&nbsp;parche&nbsp;(v55)</a> · <a class="nowrap-link" href="https://commitfest.postgresql.org/patch/4460/" target="_blank" rel="noopener">commitfest&nbsp;#4460</a>.
   </div>
   <div class="hero-authors">
     <strong>Tatsuo Ishii</strong> — SRA OSS K.K.
@@ -1476,7 +1476,7 @@
   </p>
 
   <p>
-    El estándar define dos superficies sobre la misma maquinaria subyacente. La característica <strong>R010</strong> coloca una cláusula <code>MATCH_RECOGNIZE</code> en la lista <code>FROM</code> para producir una tabla derivada; la característica <strong>R020</strong> integra la misma lógica de patrones dentro de una especificación <code>WINDOW</code> para producir salida de función de ventana. Las dos superficies comparten la mayor parte de su sintaxis y la totalidad de su semántica, pero son puntos de entrada funcionalmente distintos — una base de datos puede implementar una, otra o ambas.
+    El estándar define dos superficies sobre la misma maquinaria subyacente. La característica <strong>R010</strong> coloca una cláusula <code>MATCH_RECOGNIZE</code> en la lista <code>FROM</code> para producir una tabla derivada; la característica <strong>R020</strong> integra la misma lógica de patrones dentro de una especificación <code>WINDOW</code> para producir salida de función de ventana. Las dos superficies tienen en común una parte considerable de su sintaxis y su semántica (19075-5 señala algunas diferencias específicas de R020 en §6.3.3), pero son puntos de entrada funcionalmente distintos — una base de datos puede implementar una, otra o ambas.
   </p>
 
   <p>
@@ -1484,7 +1484,7 @@
   </p>
 
   <p>
-    La superficie R020 es pequeña pero expresiva. Una consulta adjunta un patrón a una ventana añadiendo tres cláusulas dentro de la especificación de ventana: <code>PATTERN</code> describe una expresión regular sobre <em>variables de patrón</em> nombradas, <code>DEFINE</code> proporciona el predicado booleano que identifica cada variable, y <code>AFTER MATCH SKIP</code> controla cómo se posicionan las coincidencias sucesivas dentro de la partición.
+    La superficie R020 es pequeña pero expresiva. Una consulta adjunta un patrón a una ventana añadiendo cláusulas dentro de una especificación de ventana cuyo frame es <code>ROWS BETWEEN CURRENT ROW AND …</code>: <code>PATTERN</code> describe una expresión regular sobre <em>variables de patrón</em> nombradas, <code>DEFINE</code> proporciona el predicado booleano que identifica cada variable, y el <code>AFTER MATCH SKIP</code> opcional (por defecto <code>PAST LAST ROW</code>) controla cómo se posicionan las coincidencias sucesivas dentro de la partición.
   </p>
 
   <p>
@@ -1507,7 +1507,10 @@
 
   <dl class="transforms">
     <dt>Cláusula PATTERN</dt>
-    <dd>Define el patrón de filas dentro de una especificación de ventana.</dd>
+    <dd>Define el patrón de filas dentro de una especificación de ventana; hasta 240 variables de patrón distintas.</dd>
+
+    <dt>Frame de ventana</dt>
+    <dd><code>ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING</code> o <code>ROWS BETWEEN CURRENT ROW AND</code> <em>n</em> <code>FOLLOWING</code> con <em>n</em>&nbsp;&ge;&nbsp;1 (19075-5&nbsp;§6.10.2); cualquier otro frame se rechaza, y <code>EXCLUDE NO OTHERS</code> es la única exclusión aceptada.</dd>
 
     <dt>Regex: + * ? |</dt>
     <dd>Cuantificadores estándar y alternación.</dd>
@@ -1528,13 +1531,19 @@
     <dd>Las referencias de columna no calificadas en <code>DEFINE</code> (p.&nbsp;ej., <code>Price</code> desnudo) se resuelven a la fila actual, según 19075-5&nbsp;§4.10/§4.16.</dd>
 
     <dt>PREV, NEXT (con desplazamiento)</dt>
-    <dd>Acceden a la fila <em>n</em> antes/después de la fila actual (por defecto 1); el argumento interno es una expresión de valor arbitraria que se evalúa en la fila navegada.</dd>
+    <dd>Acceden a la fila <em>n</em> antes/después de la fila actual (por defecto 1); el argumento interno se evalúa en la fila navegada.</dd>
 
     <dt>FIRST, LAST (con desplazamiento)</dt>
     <dd>Acceden a una fila relativa al match; <code>FIRST(expr, n)</code> apunta a la fila <em>n</em> posiciones después del inicio del match, <code>LAST(expr, n)</code> a la fila <em>n</em> posiciones antes de la fila más reciente del match.</dd>
 
     <dt>Navegación compuesta (cuatro formas)</dt>
     <dd>Un paso externo PREV/NEXT superpuesto a un FIRST/LAST interno: <code>PREV(FIRST(expr))</code>, <code>NEXT(FIRST(expr))</code>, <code>PREV(LAST(expr))</code>, <code>NEXT(LAST(expr))</code> — tanto el paso interno como el externo aceptan su propio desplazamiento.</dd>
+
+    <dt>Nombres de navegación</dt>
+    <dd><code>PREV</code>, <code>NEXT</code>, <code>FIRST</code> y <code>LAST</code> escritas como llamadas no calificadas dentro de <code>DEFINE</code> siempre significan navegación; una función de usuario con el mismo nombre debe calificarse con el esquema allí.</dd>
+
+    <dt>Argumentos de navegación</dt>
+    <dd>Para <code>PREV</code>, <code>NEXT</code>, <code>FIRST</code> y <code>LAST</code>, el argumento interno debe contener al menos una referencia a columna y el desplazamiento debe ser una constante en tiempo de ejecución.</dd>
 
     <dt>INITIAL</dt>
     <dd>Las coincidencias del patrón deben comenzar en la fila actual (por defecto).</dd>
@@ -1561,11 +1570,11 @@
   </p>
 
   <p>
-    El segundo conjunto se refiere a destinos alternativos de skip: <code>AFTER MATCH SKIP TO</code> <em>label</em>, <code>AFTER MATCH SKIP TO FIRST</code> <em>var</em> y <code>AFTER MATCH SKIP TO LAST</code> <em>var</em>. Estos también dependen del historial de match, ya que el executor debe poder apuntar a una fila etiquetada específica dentro del match más reciente.
+    El segundo conjunto se refiere a destinos alternativos de skip: <code>AFTER MATCH SKIP TO FIRST</code> <em>var</em> y <code>AFTER MATCH SKIP TO [LAST]</code> <em>var</em> (<code>SKIP TO</code> <em>var</em> a secas significa <code>SKIP TO LAST</code> <em>var</em>). Estos también dependen del historial de match, ya que el executor debe poder apuntar a la fila asignada a una variable dada dentro del match más reciente.
   </p>
 
   <p>
-    Los elementos restantes forman una cola heterogénea: la palabra clave <code>SEEK</code> (la alternativa a <code>INITIAL</code>), el patrón vacío <code>()</code>, la forma de exclusión <code>{- … -}</code> y el operador insensible al orden <code>PERMUTE</code>.
+    Los elementos restantes forman una cola heterogénea: la palabra clave <code>SEEK</code> (la alternativa a <code>INITIAL</code>), el patrón vacío <code>()</code>, la forma de exclusión <code>{- … -}</code>, el operador insensible al orden <code>PERMUTE</code>, y las funciones de agregación y subconsultas en <code>DEFINE</code>, ambas rechazadas actualmente (una agregación calificada por variable también necesitaría el historial de match).
   </p>
 
   <dl class="transforms">
@@ -1585,28 +1594,28 @@
     <dd>Restringe la navegación a las filas asignadas como una variable nombrada, p. ej. <code>LAST(B.price)</code>, <code>FIRST(B.price)</code>, <code>PREV(B.price)</code>, <code>NEXT(B.price)</code>.</dd>
 
     <dt>SEEK</dt>
-    <dd>El match puede comenzar en cualquier punto de la ventana (frente a INITIAL).</dd>
-
-    <dt>AFTER MATCH SKIP TO label</dt>
-    <dd>Salta a una fila etiquetada.</dd>
+    <dd>El match puede comenzar en cualquier fila desde la fila actual hasta el final del frame de ventana completo (frente a INITIAL).</dd>
 
     <dt>AFTER MATCH SKIP TO FIRST var</dt>
     <dd>Salta a la primera fila asignada como la variable nombrada.</dd>
 
-    <dt>AFTER MATCH SKIP TO LAST var</dt>
+    <dt>AFTER MATCH SKIP TO [LAST] var</dt>
     <dd>Salta a la última fila asignada como la variable nombrada.</dd>
 
     <dt>Regex: {- -}</dt>
-    <dd>Exclusión — elimina las filas coincidentes de la salida por match.</dd>
+    <dd>Exclusión — elimina las filas coincidentes de la salida de <code>ALL ROWS PER MATCH</code>. Esa opción no se aplica a las ventanas (19075-5&nbsp;§6.3.3 (4)), por lo que en una ventana la sintaxis está permitida (§6.13) pero no tiene salida sobre la que actuar.</dd>
 
     <dt>Regex: ()</dt>
     <dd>Patrón vacío — coincide con la secuencia vacía.</dd>
 
     <dt>PERMUTE(...)</dt>
-    <dd>Coincidencia insensible al orden sobre las variables listadas.</dd>
+    <dd>Coincidencia insensible al orden sobre las variables listadas. La palabra clave se reconoce y se rechaza ("PERMUTE is not supported"); <code>permute</code> sigue pudiendo usarse como nombre de variable de patrón.</dd>
 
     <dt>Funciones de agregación en DEFINE</dt>
-    <dd>Agregaciones como <code>SUM</code>, <code>AVG</code>, <code>COUNT</code> no se permiten en los predicados <code>DEFINE</code>. El estándar las admite como agregaciones acumulativas sobre el match parcial (evaluación por fila contra las filas ya asignadas a una variable), lo que depende del mismo historial por match que requieren <code>MEASURES</code>/<code>CLASSIFIER()</code>.</dd>
+    <dd>Agregaciones como <code>SUM</code>, <code>AVG</code>, <code>COUNT</code> no se permiten en los predicados <code>DEFINE</code>. El estándar las admite como agregaciones acumulativas sobre el match parcial; una agregación calificada por variable como <code>AVG(B.Price)</code> depende del mismo historial por match que requieren <code>MEASURES</code>/<code>CLASSIFIER()</code>, mientras que una no calificada abarca todas las filas del match hasta el momento.</dd>
+
+    <dt>Subconsultas en DEFINE</dt>
+    <dd>Toda subconsulta en <code>DEFINE</code> se rechaza. El estándar permite una que no realice row pattern recognition y no referencie ninguna variable de row pattern; por ahora el parche rechaza de más.</dd>
   </dl>
 
   <p>
@@ -1622,7 +1631,7 @@
   </p>
 
   <p>
-    El tercero es un conjunto de prohibiciones estructurales que el estándar impone sobre R020 (19075-5&nbsp;§6.17): row pattern recognition no puede anidarse dentro de otro row pattern recognition; <code>MEASURES</code> y <code>DEFINE</code> no pueden contener referencias externas; las subconsultas dentro de <code>MEASURES</code> o <code>DEFINE</code> no pueden referenciar variables de row pattern; y RPR no puede usarse dentro de una consulta recursiva.
+    El tercero es un conjunto de prohibiciones estructurales que el estándar impone sobre R020 (19075-5&nbsp;§6.17): row pattern recognition no puede anidarse dentro de otro row pattern recognition; <code>MEASURES</code> y <code>DEFINE</code> no pueden contener referencias externas; las subconsultas dentro de <code>MEASURES</code> o <code>DEFINE</code> no pueden referenciar variables de row pattern (el parche va más allá y rechaza toda subconsulta en <code>DEFINE</code>, como se indica arriba); y RPR no puede usarse dentro de una consulta recursiva. El parche aplica la regla de referencias externas ("cannot use outer query column in DEFINE clause") y la regla de recursión, esta última para cada elemento de una cláusula <code>WITH RECURSIVE</code>. También rechaza las funciones volátiles y las referencias a la fila completa en <code>DEFINE</code>.
   </p>
 
   <p>
@@ -1630,7 +1639,7 @@
   </p>
 
   <div class="note">
-    <strong>Procedencia.</strong> Las listas de implementadas y no implementadas de esta sección reflejan el estado actual de la serie de parches — concretamente <a href="https://postgr.es/m/20260502.140304.670813149418899420.ishii@postgresql.org" target="_blank" rel="noopener">v47</a> (2026-05-02).
+    <strong>Procedencia.</strong> Las listas de implementadas y no implementadas de esta sección reflejan el estado actual de la serie de parches — concretamente <a href="https://postgr.es/m/20261117.181959.2095644820042588039.ishii@postgresql.org" target="_blank" rel="noopener">v55</a> (2026-11-17).
   </div>
 </section>
 
@@ -1639,7 +1648,7 @@
   <h2><span class="sec-num">§2.</span> Ejemplos — cómo funciona realmente</h2>
 
   <p>
-    Los ejemplos de esta sección se construyen de forma incremental. Se parte de la razón conceptual por la que la coincidencia de patrones de filas es genuinamente distinta de la coincidencia de patrones de texto, después se introducen las cuatro funciones de navegación que dan interés a las condiciones <code>DEFINE</code>, y finalmente se recorren tres trazas de extremo a extremo: un único match (movimiento del NFA), absorción de contextos en el caso fácil y el caso en el que la absorción deja de ser segura.
+    Los ejemplos de esta sección se construyen de forma incremental. Se parte de la razón conceptual por la que la coincidencia de patrones de filas es genuinamente distinta de la coincidencia de patrones de texto, después se introducen las cuatro funciones de navegación que dan interés a las condiciones <code>DEFINE</code>, y finalmente se recorren cinco ejemplos resueltos: un único match (movimiento del NFA), alternación, absorción de contextos en el caso fácil y dos casos en los que la absorción se deshabilita.
   </p>
 
   <p>
@@ -1746,13 +1755,13 @@
     <dd>La fila <em>n</em> posiciones antes de la actual (por defecto <em>n</em>&nbsp;=&nbsp;1). Se usa para comparaciones del tipo "hoy frente a ayer".</dd>
 
     <dt>NEXT(expr [, n])</dt>
-    <dd>La fila <em>n</em> posiciones después de la actual. Look-ahead hacia adelante; poco común en la forma de ventana porque la ventana es monótona.</dd>
+    <dd>La fila <em>n</em> posiciones después de la actual (por defecto <em>n</em>&nbsp;=&nbsp;1). Look-ahead hacia adelante; poco común en la forma de ventana porque la ventana es monótona.</dd>
 
     <dt>FIRST(expr [, n])</dt>
-    <dd>La <em>n</em>-ésima fila coincidente del match actual, contando desde el inicio. "Comparar con la fila que inició este match".</dd>
+    <dd>La fila <em>n</em> posiciones después de la primera fila del match actual (por defecto <em>n</em>&nbsp;=&nbsp;0, la propia primera fila). "Comparar con la fila que inició este match".</dd>
 
     <dt>LAST(expr [, n])</dt>
-    <dd>La <em>n</em>-ésima fila coincidente más reciente. "Comparar con la fila coincidente más reciente".</dd>
+    <dd>La fila <em>n</em> posiciones antes de la última fila coincidente (por defecto <em>n</em>&nbsp;=&nbsp;0). Dentro de <code>DEFINE</code> la última fila coincidente es la fila actual, por lo que <code>LAST(price)</code> lee la fila actual.</dd>
   </dl>
 
   <p>
@@ -1761,25 +1770,25 @@
 
   <dl class="transforms">
     <dt>PREV(FIRST(expr [, n]) [, m])</dt>
-    <dd>Retrocede <em>m</em> filas desde la <em>n</em>-ésima fila del match (por defecto <em>m</em>&nbsp;=&nbsp;1). "¿Cuál era el valor justo antes de que comenzara este match?"</dd>
+    <dd>Retrocede <em>m</em> filas desde la fila que lee <code>FIRST(expr, n)</code> (por defecto <em>n</em>&nbsp;=&nbsp;0, <em>m</em>&nbsp;=&nbsp;1). "¿Cuál era el valor justo antes de que comenzara este match?"</dd>
 
     <dt>NEXT(FIRST(expr [, n]) [, m])</dt>
-    <dd>Avanza <em>m</em> filas desde la <em>n</em>-ésima fila del match. Llega más adentro del match sin depender de la fila actual.</dd>
+    <dd>Avanza <em>m</em> filas desde la fila que lee <code>FIRST(expr, n)</code>. Llega más adentro del match sin depender de la fila actual.</dd>
 
     <dt>PREV(LAST(expr [, n]) [, m])</dt>
-    <dd>Retrocede <em>m</em> filas desde la <em>n</em>-ésima fila coincidente más reciente. "Comparar con una fila poco antes del último match".</dd>
+    <dd>Retrocede <em>m</em> filas desde la fila que lee <code>LAST(expr, n)</code>. "Comparar con una fila poco antes de la última fila coincidente".</dd>
 
     <dt>NEXT(LAST(expr [, n]) [, m])</dt>
-    <dd>Avanza <em>m</em> filas desde la <em>n</em>-ésima fila coincidente más reciente.</dd>
+    <dd>Avanza <em>m</em> filas desde la fila que lee <code>LAST(expr, n)</code>.</dd>
   </dl>
 
   <p>
-    Conviene señalar dos puntos prácticos. Primero, la navegación se puede <em>componer</em>: <code>PREV(FIRST(price))</code> lee la fila inmediatamente anterior al inicio del match, y el parche lo soporta. Segundo, la navegación tiene consecuencias para las optimizaciones del executor. <code>PREV</code> y <code>NEXT</code> son relativas a la fila actual y son siempre seguras; <code>FIRST</code> y las variantes de <code>LAST</code> con desplazamiento son relativas a los límites del match, lo cual interactúa con la absorción de contextos y obliga al planner a mantener vivos contextos que de otro modo descartaría. El mecanismo tras esa interacción es el tema de §2.6.
+    Conviene señalar dos puntos prácticos. Primero, la navegación se puede <em>componer</em>: <code>PREV(FIRST(price))</code> lee la fila inmediatamente anterior al inicio del match, y el parche lo soporta. Segundo, la navegación tiene consecuencias para las optimizaciones del executor. <code>PREV</code> y <code>NEXT</code> simples son relativas a la fila actual y son siempre seguras; <code>FIRST</code> y las variantes de <code>LAST</code> con desplazamiento, solas o dentro de un <code>PREV</code>/<code>NEXT</code> compuesto, son relativas a los límites del match, lo cual interactúa con la absorción de contextos: el planner deshabilita entonces la absorción para todo el patrón. El mecanismo tras esa interacción es el tema de §2.6.
   </p>
 
   <h3>2.3 Ejemplo resuelto 1 — movimiento del NFA</h3>
 
-  <div class="goal"><strong>Objetivo de este ejemplo</strong>Mostrar la evolución, fila a fila, del estado del NFA en un patrón simple sin absorción. No interviene ninguna optimización; la traza es lo que haría el runtime sin ninguna de ellas.</div>
+  <div class="goal"><strong>Objetivo de este ejemplo</strong>Mostrar la evolución, fila a fila, del estado del NFA en un patrón simple sin absorción. La traza sigue el contexto iniciado en la fila 0; los contextos iniciados en las filas 1–4 corren a su lado y <code>SKIP PAST LAST ROW</code> los descarta una vez registrado el match de este.</div>
 
   <pre class="code"><span class="kw">SELECT</span> company, tdate, price,
   <span class="fn">first_value</span>(price) <span class="kw">OVER</span> w <span class="kw">AS</span> start_price,
@@ -1814,15 +1823,15 @@
         <tr><td>0</td><td>100</td><td>START</td><td>Nuevo contexto. START coincide y sale inmediatamente (max=1); el estado avanza a UP+.</td></tr>
         <tr><td>1</td><td>110</td><td>START, UP</td><td>UP coincide. Advance se bifurca: un estado se queda en bucle en UP, otro sale a DOWN+.</td></tr>
         <tr><td>2</td><td>120</td><td>START, UP</td><td>UP coincide en el estado en bucle y vuelve a bifurcar. El estado DOWN de la fila 1 muere (120 ≮ 110).</td></tr>
-        <tr><td>3</td><td>115</td><td>START, DOWN</td><td>UP falla en el estado en bucle y muere. El estado DOWN de la fila 2 coincide. Único estado vivo.</td></tr>
-        <tr><td>4</td><td>108</td><td>START, DOWN</td><td>DOWN coincide. Advance se bifurca: bucle en DOWN y salida a #FIN — el estado FIN es un <em>candidato a match</em> sobre las filas 0–4.</td></tr>
-        <tr><td>5</td><td>130</td><td>START, UP</td><td>El estado DOWN en bucle falla (130 ≮ 108). Sin otro estado vivo, el candidato FIN se finaliza como el match. Un contexto nuevo arranca en la fila 5 y avanza a UP+, pero nunca ve un DOWN antes del fin de partición.</td></tr>
+        <tr><td>3</td><td>115</td><td>START, DOWN</td><td>UP falla en el estado en bucle y muere. El estado DOWN de la fila 2 coincide. Advance se bifurca: bucle en DOWN y salida a #FIN — se registra un <em>candidato a match</em> sobre las filas 0–3.</td></tr>
+        <tr><td>4</td><td>108</td><td>START, DOWN</td><td>DOWN coincide en el estado en bucle y se bifurca de nuevo; el nuevo candidato FIN sobre las filas 0–4 reemplaza al más corto.</td></tr>
+        <tr><td>5</td><td>130</td><td>START, UP</td><td>El estado DOWN en bucle falla (130 ≮ 108). Sin ningún estado vivo restante en este contexto, el candidato registrado (filas 0–4) se finaliza como el match. El siguiente intento comienza en la fila 5; START coincide, pero la partición termina antes de cualquier UP.</td></tr>
       </tbody>
     </table>
   </div>
 
   <p>
-    El punto clave: en la fila 3, la fila satisface tanto <code>START</code> (siempre verdadero) como <code>DOWN</code>, pero el único estado que sobrevivió a la fila 2 está en la rama de salida hacia DOWN, por lo que solo se toma la transición <code>UP → DOWN</code>. La naturaleza multiestado de §2.1 se ve como un fan-out en cada coincidencia de UP (el estado podría quedarse en <code>UP+</code> <em>o</em> avanzar hacia <code>DOWN+</code>). La preferencia codiciosa es "bucle de nuevo antes de salir", por lo que con suficientes datos las ramas en bucle extenderían más el match; aquí el DOWN en bucle muere en la fila 5 (130 ≮ 108), y el candidato FIN previo (filas 0–4) — producido cuando DOWN salió en la fila 4 — se finaliza como el match.
+    El punto clave: en la fila 3, la fila satisface tanto <code>START</code> (siempre verdadero) como <code>DOWN</code>, pero <code>START</code> solo importa a un contexto que comience en la fila 3; en este contexto el estado UP en bucle muere y solo avanza el estado que espera en DOWN+. La naturaleza multiestado de §2.1 se ve como un fan-out en cada coincidencia de UP (el estado podría quedarse en <code>UP+</code> <em>o</em> avanzar hacia <code>DOWN+</code>). La preferencia codiciosa es "bucle de nuevo antes de salir", por lo que con suficientes datos las ramas en bucle extenderían más el match; aquí el DOWN en bucle muere en la fila 5 (130 ≮ 108), y el último candidato FIN (filas 0–4) — producido cuando DOWN salió en la fila 4, reemplazando al candidato de la fila 3 — se finaliza como el match.
   </p>
 
   <p>
@@ -1854,7 +1863,7 @@
   <div class="goal"><strong>Objetivo de este ejemplo</strong>Mostrar cómo un único contexto lleva múltiples estados paralelos cuando una fila satisface más de una alternativa — y cómo el estándar resuelve los empates.</div>
 
   <p>
-    La forma <code>(A | B)</code> ofrece al motor una elección: en cualquier fila, las dos alternativas se prueban independientemente y cualquier número de ellas puede coincidir. Aquí es donde la naturaleza multiestado de §2.1 se hace visible dentro de un único contexto — no entre contextos (eso es absorción), sino a lo largo de ramas paralelas que el executor explora al unísono.
+    La forma <code>(A | B)</code> ofrece al motor una elección: en cualquier fila, las dos alternativas se prueban independientemente y cualquier número de ellas puede coincidir. Aquí es donde la naturaleza multiestado de §2.1 se hace visible dentro de un único contexto — no entre contextos (eso es absorción), sino a lo largo de ramas paralelas que el executor explora en orden del patrón, primero la rama anterior.
   </p>
 
   <pre class="code"><span class="rpr">PATTERN</span> ((UP | HIGH) DONE)
@@ -1864,7 +1873,7 @@
   DONE <span class="kw">AS</span> volume <span class="op">&gt;</span> <span class="op">1000</span></pre>
 
   <p>
-    Imagine una fila donde el precio tanto ha subido <em>como</em> superado $100 — tanto <code>UP</code> como <code>HIGH</code> son verdaderos. Cada alternativa engendra su propio estado: uno recorriendo la rama <code>UP</code>, otro recorriendo la rama <code>HIGH</code>. Avanzan en paralelo hasta que <code>DONE</code> los resuelve.
+    Imagine una fila donde el precio tanto ha subido <em>como</em> superado $100 — tanto <code>UP</code> como <code>HIGH</code> son verdaderos. Cada alternativa engendra su propio estado: uno recorriendo la rama <code>UP</code>, otro recorriendo la rama <code>HIGH</code>. Ambos avanzan después a <code>DONE</code>, donde se encuentran.
   </p>
 
   <div class="table-wrap">
@@ -1873,14 +1882,14 @@
         <tr><th>Fila</th><th>Vars verdaderas</th><th>Estados vivos</th></tr>
       </thead>
       <tbody>
-        <tr><td>R</td><td>UP, HIGH</td><td>Estado A en la rama UP, Estado B en la rama HIGH — ambos en "next: DONE"</td></tr>
-        <tr><td>R+1</td><td>DONE</td><td>Ambos estados llegan a #FIN en la misma fila</td></tr>
+        <tr><td>R</td><td>UP, HIGH</td><td>El Estado A (rama UP) y el Estado B (rama HIGH) avanzan ambos a DONE con los mismos conteos; B es un duplicado de A y se descarta</td></tr>
+        <tr><td>R+1</td><td>DONE</td><td>El Estado A coincide con DONE y llega a #FIN</td></tr>
       </tbody>
     </table>
   </div>
 
   <p>
-    Ambas ramas producen un match de la misma longitud sobre las mismas filas, dejando al motor con dos caminos candidatos — uno etiquetado <code>UP, DONE</code> y otro etiquetado <code>HIGH, DONE</code>. El estándar resuelve esto por <strong>orden léxico</strong>: entre las alternativas escritas en <code>(UP | HIGH)</code>, gana la escrita primero, sin importar la longitud del match. Como <code>UP</code> aparece antes que <code>HIGH</code>, el camino superviviente es <code>UP, DONE</code>.
+    En términos del estándar, ambas ramas producen un match de la misma longitud sobre las mismas filas, dando dos caminos candidatos — uno etiquetado <code>UP, DONE</code> y otro etiquetado <code>HIGH, DONE</code>. El estándar resuelve esto por <strong>orden léxico</strong>: entre las alternativas escritas en <code>(UP | HIGH)</code>, gana la escrita primero, sin importar la longitud del match. Como <code>UP</code> aparece antes que <code>HIGH</code>, el camino superviviente es <code>UP, DONE</code>. El executor lo impone en la fila R, no en FIN: añade primero el estado de la rama UP, de modo que <code>nfa_append_state_unique()</code> lo conserva y descarta el estado idéntico de la rama HIGH.
   </p>
 
   <p>
@@ -1889,7 +1898,7 @@
 
   <h3>2.5 Ejemplo resuelto 3 — absorción de contextos (mismo destino)</h3>
 
-  <div class="goal"><strong>Objetivo de este ejemplo</strong>Mostrar por qué la memoria O(n²) ingenua se convierte en O(1) con absorción.</div>
+  <div class="goal"><strong>Objetivo de este ejemplo</strong>Mostrar por qué el trabajo total de estados O(n²) ingenuo se convierte en O(n) con absorción, con O(1) contextos vivos.</div>
 
   <p>
     El patrón más simple que exhibe absorción es <code>PATTERN (A+)</code> con <code>DEFINE A AS TRUE</code>. Toda fila coincide con <code>A</code>, y el estándar exige que el motor considere cada fila como posible inicio de match. Ingenuamente, esto significa N contextos para una partición de N filas. Tomemos una partición de cinco filas (con cualquier dato — el predicado es constantemente verdadero):
@@ -1910,7 +1919,7 @@
     </table>
   </div>
 
-  <p>La memoria pasa de O(n) a <strong>O(1)</strong>. La regla de absorción que justifica el descarte es directa cuando el cuantificador es ilimitado:</p>
+  <p>Los contextos vivos bajan de O(n) a <strong>O(1)</strong>, por lo que el total sobre la partición baja de O(n²) a O(n). La regla de absorción que justifica el descarte es directa cuando el cuantificador es ilimitado:</p>
 
   <div class="note">
     <strong>Regla de absorción.</strong> Dos contextos cuyo estado vivo está en el mismo elemento del patrón, donde el contexto más antiguo tiene un conteo ≥ al del más nuevo, tienen <em>futuros idénticos</em> bajo un cuantificador ilimitado. El contexto más nuevo puede descartarse; cualquier match que acabe encontrando, el más antiguo encontrará uno más largo o igual.
@@ -1955,7 +1964,7 @@
 
   <h3>2.6 Ejemplo resuelto 4 — cuando la absorción deja de ser segura</h3>
 
-  <div class="goal"><strong>Objetivo de este ejemplo</strong>Mostrar qué cambia cuando <code>DEFINE</code> referencia <code>FIRST</code> — la regla de absorción deja de cumplirse y el runtime debe mantener vivos los contextos.</div>
+  <div class="goal"><strong>Objetivo de este ejemplo</strong>Mostrar qué cambia cuando <code>DEFINE</code> referencia <code>FIRST</code> — la regla de absorción deja de cumplirse y el planner deshabilita la absorción para el patrón.</div>
 
   <p>
     Supongamos que un analista desea encontrar días bursátiles consecutivos donde una acción se mantuvo dentro de los diez dólares respecto al día en que comenzó la racha — una especie de ventana de consolidación. El patrón y el <code>DEFINE</code> tienen este aspecto:
@@ -1989,11 +1998,11 @@
 
   <div class="fate fate-diff">
     <strong>Destinos distintos</strong>
-    C1 muere el miércoles con una racha de dos días (Lun–Mar); C2 sigue funcionando hasta el viernes. Los mismos precios, la misma forma de pregunta — pero techos distintos derivados de sus propios inicios de match. El mismo día, los dos contextos llegaron a conclusiones opuestas.
+    C1 muere el miércoles con una racha de dos días (Lun–Mar); C2, por sí solo, seguiría funcionando hasta el viernes. Los mismos precios, la misma forma de pregunta — pero techos distintos derivados de sus propios inicios de match. El mismo día, los dos contextos llegaron a conclusiones opuestas.
   </div>
 
   <p>
-    Bajo absorción, C2 se habría fusionado en C1 el martes — el contexto fusionado conserva un único techo, por lo que la vista distinta de C2 (techo $118, la racha de cuatro días que solo termina el sábado) ya no es recuperable a partir del estado interno. C2 tiene que permanecer vivo porque es un candidato a match independiente que el runtime aún puede necesitar: una vez que el match de C1 termina el miércoles, el siguiente intento debe retomar desde un C2 todavía activo en lugar de comenzar desde cero. Siempre que un predicado DEFINE tenga dependencia del inicio de match, el planner deshabilita por tanto la absorción de forma preventiva.
+    Bajo absorción, C2 se habría fusionado en C1 el martes — el contexto fusionado conserva solo el techo de C1 ($110), por lo que la vista distinta de C2 (techo $118, una racha de cuatro días hasta el viernes) no queda cubierta por el futuro de C1. En esta semana concreta la salida no llega a cambiar: C1 registra Lun–Mar, C2 comenzó dentro de ese match y <code>SKIP PAST LAST ROW</code> lo descarta, y el siguiente intento comienza el miércoles con su propio techo ($122) y coincide en Mié–Vie. En general, sin embargo, el resultado DEFINE de un contexto anterior ya no subsume el de uno posterior, por lo que la comparación de conteos en la que se apoya la absorción no es válida. Siempre que un predicado DEFINE tenga dependencia del inicio de match, el planner deshabilita por tanto la absorción de forma preventiva.
   </p>
 
   <p>
@@ -2001,7 +2010,7 @@
   </p>
 
   <p>
-    La tabla de dependencias del panel inferior derecho del póster ("② Navigation") resume qué formas de navegación crean dependencia del inicio de match:
+    La tabla siguiente amplía el panel inferior derecho del póster ("② Navigation") con las formas compuestas y resume qué formas de navegación crean dependencia del inicio de match:
   </p>
 
   <div class="table-wrap">
@@ -2014,24 +2023,27 @@
         <tr><td>LAST (sin desplazamiento)</td><td>ninguna</td><td>sí</td></tr>
         <tr><td>LAST con desplazamiento</td><td>verificación de límite</td><td>no</td></tr>
         <tr><td>FIRST (cualquiera)</td><td>directa</td><td>no</td></tr>
+        <tr><td>Compuesta (FIRST interno)</td><td>directa</td><td>no</td></tr>
+        <tr><td>Compuesta (LAST interno, sin desplazamiento)</td><td>ninguna</td><td>sí</td></tr>
+        <tr><td>Compuesta (LAST interno con desplazamiento)</td><td>verificación de límite</td><td>no</td></tr>
       </tbody>
     </table>
   </div>
 
   <p>
-    Los dos ejemplos de §2.5 y §2.6 se reducen a una única regla. <strong>Mismo destino es lo que hace segura la absorción</strong>: si todos los contextos en el mismo elemento del patrón van a calcular la misma respuesta para cada predicado futuro, solo hace falta conservar el más antiguo. <strong>Destinos distintos hacen insegura la absorción</strong>: en cuanto los predicados se ramifican según estado privado de cada contexto — que es exactamente lo que hacen <code>FIRST</code> y <code>LAST</code> con desplazamiento — cada contexto vivo representa un futuro que ningún otro puede recuperar, y descartar alguno arriesga producir una respuesta incorrecta.
+    Los dos ejemplos de §2.5 y §2.6 se reducen a una única regla. <strong>Mismo destino es lo que hace segura la absorción</strong>: si todos los contextos en el mismo elemento del patrón van a calcular la misma respuesta para cada predicado futuro, solo hace falta conservar el más antiguo. <strong>Destinos distintos hacen insegura la absorción</strong>: en cuanto los predicados se ramifican según estado privado de cada contexto — que es exactamente lo que hacen <code>FIRST</code> y <code>LAST</code> con desplazamiento — cada contexto vivo representa un futuro que ningún otro contexto tiene garantizado cubrir, por lo que ya no puede demostrarse que descartar uno sea seguro.
   </p>
 
   <p>
-    El planner detecta esta distinción en tiempo de compilación y decide por contexto si se aplica la absorción. Esta es también la razón por la que el benchmark del panel ③ del póster se mantiene lineal tanto en los casos de éxito como de fallo: cuando la absorción es segura el runtime colapsa contextos, y cuando no lo es, el planner acepta el coste multicontexto antes que arriesgar una respuesta errónea.
+    El planner detecta esta distinción en tiempo de compilación y activa o desactiva la absorción para todo el patrón; cuando está desactivada, el runtime paga el coste multicontexto. El benchmark del panel ③ del póster no usa <code>FIRST</code>, por lo que la absorción permanece activa, y por eso PostgreSQL se mantiene lineal tanto en los casos de éxito como de fallo.
   </p>
 
   <p>
-    Los números del benchmark del póster son el mismo algoritmo desplegándose a escala. En el patrón de éxito <code>(A+ B+ C+ D)</code>, tanto PostgreSQL como Trino escalan O(n) una vez confirmado un match, y la ventaja de PostgreSQL — aproximadamente entre 16× y 33× — se debe sobre todo a la diferencia con la JVM.
+    Los números del benchmark del póster son el mismo algoritmo desplegándose a escala. En el patrón de éxito <code>(A+ B+ C+ D)</code>, tanto PostgreSQL como Trino escalan aproximadamente O(n) una vez confirmado un match, y PostgreSQL aventaja en aproximadamente entre 16× y 33× (las cifras de Trino ya excluyen el arranque de la JVM).
   </p>
 
   <p>
-    En el patrón de fallo <code>(A+ B+ C+ E)</code>, Trino no tiene absorción y degrada a O(n²) persiguiendo cada inicio potencial de match; con 100.000 filas tarda más de cinco horas, mientras que PostgreSQL aún termina en 92 ms, una aceleración de unas <strong>217.000×</strong>.
+    En el patrón de fallo <code>(A+ B+ C+ E)</code>, Trino, que parece carecer de absorción, persigue cada inicio potencial de match y degrada incluso más rápido que O(n²) (unas 56× el tiempo para 5× las filas); con 100.000 filas tarda más de cinco horas, mientras que PostgreSQL aún termina en 92 ms, una aceleración de unas <strong>217.000×</strong>.
   </p>
 
   <p>
@@ -2087,7 +2099,7 @@
   </p>
 
   <p>
-    Poner §2.6 y §2.7 una al lado de la otra ofrece la imagen completa de cuándo falla la absorción:
+    Poner §2.6 y §2.7 una al lado de la otra muestra las dos maneras en que la semántica de una consulta excluye la absorción:
   </p>
 
   <div class="failure-cards">
@@ -2104,7 +2116,7 @@
   </div>
 
   <p>
-    Cualquiera de las dos condiciones basta para deshabilitar la absorción en los contextos afectados. Cuando ninguna está en vigor — el modo por defecto <code>AFTER MATCH SKIP PAST LAST ROW</code> con condiciones <code>DEFINE</code> que solo usan <code>PREV</code>, <code>NEXT</code> o <code>LAST</code> sin desplazamiento — el runtime colapsa a un único contexto por posición del patrón y se mantiene lineal de principio a fin.
+    Cualquiera de las dos condiciones basta para deshabilitar la absorción para todo el patrón, y también un frame que no termina en <code>UNBOUNDED FOLLOWING</code>. Cuando ninguna está en vigor — el modo por defecto <code>AFTER MATCH SKIP PAST LAST ROW</code>, un fin de frame ilimitado y condiciones <code>DEFINE</code> que solo usan <code>PREV</code>, <code>NEXT</code> o <code>LAST</code> sin desplazamiento — la absorción está habilitada, pero solo para los estados de la región absorbible del patrón: una variable inicial codiciosa ilimitada como <code>A+</code> o <code>A*</code>, un grupo de longitud fija con un cuantificador codicioso ilimitado como <code>(A B)+</code>, un grupo codicioso cuyo cuerpo comienza con uno de estos como <code>(A+ B)+</code> o <code>(A+ B){2}</code>, o ramas de alternación construidas a partir de ellos; un grupo reluctante descalifica todo su subárbol. Donde eso se cumple, como para <code>A+</code> en §2.5, el runtime colapsa a un único contexto y se mantiene lineal; <code>START UP+ DOWN+</code> de §2.3 no obtiene ninguna región absorbible.
   </p>
 </section>
 
@@ -2113,7 +2125,7 @@
   <h2><span class="sec-num">§3.</span> Diseño — del parser al executor</h2>
 
   <p>
-    Row Pattern Recognition se implementa como tres etapas que se traspasan el trabajo mediante formas intermedias bien definidas. El parser convierte el texto SQL en un árbol de patrones y una lista de predicados DEFINE; el planner compila el árbol en un array plano de elementos de patrón y decide cuáles de ellos pueden participar en la absorción de contextos; el executor ejecuta el array contra la partición fila por fila en un bucle de tres fases. Cada etapa tiene su propia forma de datos, y la mayor parte del ingenio del diseño está en las fronteras: un NFA plano que cabe en caché, un modelo de navegación que reutiliza un único slot de tupla en lugar de materializar uno por referencia, y una regla de absorción que convierte la memoria O(n²) en O(n).
+    Row Pattern Recognition se implementa como tres etapas que se traspasan el trabajo mediante formas intermedias bien definidas. El parser convierte el texto SQL en un árbol de patrones y una lista de predicados DEFINE; el planner compila el árbol en un array plano de elementos de patrón y decide cuáles de ellos pueden participar en la absorción de contextos; el executor ejecuta el array contra la partición fila por fila en un bucle de tres fases. Cada etapa tiene su propia forma de datos, y la mayor parte del ingenio del diseño está en las fronteras: un NFA plano que cabe en caché, un modelo de navegación que reutiliza un único slot de tupla en lugar de materializar uno por referencia, y una regla de absorción que convierte el trabajo O(n²) en O(n).
   </p>
 
   <pre class="flat">SQL text
@@ -2146,7 +2158,7 @@ match result:
   <h3>3.1 Parser — construcción del árbol de patrones</h3>
 
   <p>
-    El parser reconoce el pattern recognition por la presencia de una cláusula <code>PATTERN</code> dentro de una especificación de ventana. Su primer trabajo es la validación del frame, ya que RPR impone restricciones que las consultas de ventana ordinarias no tienen: el modo de frame debe ser <code>ROWS</code> (no <code>RANGE</code> ni <code>GROUPS</code>), el límite inicial debe ser <code>CURRENT ROW</code>, y las opciones <code>EXCLUDE</code> están prohibidas. Son comprobaciones de conformidad, no optimizaciones — la noción de frame en RPR es el <em>tramo del match</em>, y el estándar no contempla rellenarlo con nada que no sean las filas coincidentes.
+    El parser reconoce el pattern recognition por la presencia de una cláusula <code>PATTERN</code> dentro de una especificación de ventana. Su primer trabajo es la validación del frame, ya que RPR impone restricciones que las consultas de ventana ordinarias no tienen: el modo de frame debe ser <code>ROWS</code> (no <code>RANGE</code> ni <code>GROUPS</code>), el límite inicial debe ser <code>CURRENT ROW</code>, el límite final debe ser <code>UNBOUNDED FOLLOWING</code> o un <em>desplazamiento</em> positivo <code>FOLLOWING</code> (por lo que también se rechaza un frame por defecto), y las opciones <code>EXCLUDE</code> distintas de <code>EXCLUDE NO OTHERS</code> están prohibidas. Son comprobaciones de conformidad, no optimizaciones — la noción de frame en RPR es el <em>tramo del match</em>, y el estándar no contempla rellenarlo con nada que no sean las filas coincidentes.
   </p>
 
   <p>
@@ -2169,7 +2181,7 @@ match result:
   </div>
 
   <p>
-    A continuación, cada predicado <code>DEFINE</code> se verifica de tipo contra las columnas de la partición y se coacciona a una expresión booleana. Como parte de esto ocurren dos cosas prácticas. Primera, cada columna referenciada por un predicado DEFINE se registra como parte de los requisitos de salida de la consulta, de modo que el planner propaga esas columnas hasta la etapa del executor incluso si la consulta circundante no las selecciona — sin esto, el runtime no tendría nada contra lo que evaluar. Segunda, las variables que aparecen en el <code>PATTERN</code> pero nunca en el <code>DEFINE</code> son implícitamente verdaderas: coinciden con cualquier fila.
+    A continuación, cada predicado <code>DEFINE</code> se verifica de tipo contra las columnas de la partición y se coacciona a una expresión booleana. De ello se siguen dos cosas prácticas. Primera, el análisis sintáctico no añade nada a la lista de destino de la consulta para DEFINE; en su lugar, el planner marca como necesaria cada columna que referencia un predicado DEFINE, como hace con <code>HAVING</code>, y propaga esas columnas hasta la etapa del executor incluso si la consulta circundante no las selecciona — sin esto, el runtime no tendría nada contra lo que evaluar. Segunda, las variables que aparecen en el <code>PATTERN</code> pero nunca en el <code>DEFINE</code> son implícitamente verdaderas: coinciden con cualquier fila.
   </p>
 
   <h3>3.2 Compilación — del AST a un NFA plano</h3>
@@ -2194,7 +2206,7 @@ match result:
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Optimización del AST</h4>
 
   <p>
-    La optimización rinde dos veces: una en el conteo estático de elementos del array plano, y otra en cada fila procesada en tiempo de ejecución. Cada transformación reduce el espacio de estados que el runtime debe enumerar. El optimizador aplica ocho reglas de reescritura sucesivamente hasta que el AST deja de cambiar:
+    La optimización rinde dos veces: una en el conteo estático de elementos del array plano, y otra en cada fila procesada en tiempo de ejecución. Cada transformación reduce el espacio de estados que el runtime debe enumerar. El optimizador aplica nueve reglas de reescritura en una única pasada ascendente (dentro de una secuencia, la fusión de grupos se ejecuta una vez más, ya que fusiones anteriores pueden juntar dos grupos idénticos):
   </p>
 
   <dl class="transforms">
@@ -2213,7 +2225,7 @@ match result:
     <dt>Fusión de ALT consecutivas</dt>
     <dd><code>(A | B) (A | B) (A | B)</code> → <code>(A | B){3}</code></dd>
 
-    <dt>Absorción de prefijo/sufijo</dt>
+    <dt>Fusión de prefijo/sufijo</dt>
     <dd><code>A B (A B)+</code> → <code>(A B){2,∞}</code></dd>
 
     <dt>Aplanado y deduplicación de ALT</dt>
@@ -2233,20 +2245,23 @@ match result:
       <code>SEQ(A)</code> → <code>A</code><br>
       <code>(A){1,1}</code> → <code>A</code>
     </dd>
+
+    <dt>Normalización de reluctancia</dt>
+    <dd><code>A{2}?</code> → <code>A{2}</code> (la reluctancia se elimina siempre que min = max)</dd>
   </dl>
 
   <p>
-    La multiplicación de cuantificadores es la única transformación que requiere una verificación de seguridad: el optimizador colapsa solo en tres casos seguros — ambos cuantificadores ilimitados (<code>(A+)+</code> → <code>A+</code>), el externo exacto (<code>(A{2,3}){5}</code> → <code>A{10,15}</code>), o el hijo trivial <code>{1,1}</code> (<code>(A){2,5}</code> → <code>A{2,5}</code>). Otras combinaciones pueden introducir huecos que la forma plana pasaría por alto — p. ej., <code>(A{2}){2,3}</code> acepta solo <code>{4, 6}</code>, pero un <code>A{4,6}</code> ingenuo también aceptaría <code>5</code> — por lo que el optimizador las deja intactas.
+    La multiplicación de cuantificadores colapsa solo cuando los conteos alcanzables forman un único intervalo contiguo y el match preferido no se desplaza: un externo exacto (<code>(A{2,3}){5}</code> → <code>A{10,15}</code>), un hijo con min 0, o intervalos del hijo que se tocan con un min del hijo de como mucho 1 o un max del hijo ilimitado (<code>(A+)+</code> → <code>A+</code>, <code>(A{1,3}){2,4}</code> → <code>A{2,12}</code>), donde un externo con min 0 también necesita un min del hijo de como mucho 1 (<code>(A{2,})*</code> se mantiene, ya que <code>A*</code> aceptaría una fila). Un hijo de grupo cuyo propio cuantificador no es exacto debe tener antes un cuerpo de longitud fija, por lo que <code>((A | B B){1,2}){2}</code> se mantiene intacto incluso bajo un externo exacto. Otras combinaciones pueden introducir huecos que la forma plana pasaría por alto — p. ej., <code>(A{2}){2,3}</code> acepta solo <code>{4, 6}</code>, pero un <code>A{4,6}</code> ingenuo también aceptaría <code>5</code> — o desplazar el match preferido (<code>(A{2,3}){1,2}</code> prefiere tres filas donde <code>A{2,6}</code> toma cuatro), por lo que el optimizador las deja intactas. No es la única reescritura condicionada: la fusión de grupos y la fusión de sufijo requieren un cuerpo que consuma un número fijo de filas, la fusión de prefijo rechaza un grupo con min 0, un max finito y contenido nullable, los nodos reluctantes no se fusionan ni se multiplican (<code>(A+?)+</code> se mantiene), y se rechaza una reescritura cuyo nuevo límite desbordaría.
   </p>
 
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Forma del elemento</h4>
 
   <p>
-    Cada elemento del array plano representa una única posición en el patrón. Hay cinco tipos lógicos: una <strong>referencia a variable</strong> (el único tipo que consume una fila); marcadores de <strong>inicio de grupo</strong> y <strong>fin de grupo</strong>, que abren y cierran un subpatrón entre paréntesis; un <strong>marcador de alternación</strong>, que encabeza una lista de ramas; y un <strong>marcador de fin</strong> al final del patrón.
+    Cada elemento del array plano representa una única posición en el patrón. Hay seis tipos lógicos: una <strong>referencia a variable</strong> (el único tipo que consume una fila); marcadores de <strong>inicio de grupo</strong> y <strong>fin de grupo</strong>, que abren y cierran un subpatrón entre paréntesis; un <strong>marcador de alternación</strong>, que encabeza una lista de ramas; un <strong>separador de rama</strong> que termina cada rama; y un <strong>marcador de fin</strong> al final del patrón.
   </p>
 
   <p>
-    Cada elemento lleva además una profundidad (su nivel de anidamiento de grupo), el cuantificador (un conteo mínimo y máximo de repetición, posiblemente infinito) y dos punteros de transición — <em>next</em>, "a dónde ir tras consumir este elemento", y <em>jump</em>, "a dónde saltar" (usado por la alternación para encadenar ramas, por el inicio de grupo para evitar el cuerpo cuando el cuantificador permite cero, y por el fin de grupo para volver al cuerpo).
+    Cada elemento lleva además una profundidad (su nivel de anidamiento de grupo), el cuantificador (un conteo mínimo y máximo de repetición, posiblemente infinito) y dos punteros de transición — <em>next</em>, "a dónde ir tras consumir este elemento", y <em>jump</em>, "a dónde saltar" (usado por el marcador de alternación y los separadores de rama para encadenar ramas, por el inicio de grupo para nombrar su propio fin de grupo — un grupo cuyo cuantificador permite cero se salta a través del <em>next</em> de ese fin — y por el fin de grupo para volver al cuerpo).
   </p>
 
   <p>
@@ -2256,9 +2271,9 @@ match result:
   <pre class="flat">PATTERN ((A B)+) compiles to:
 
 [0] BEGIN  depth 0  quant 1..∞
-    next → 1  jump → 4
-    (abre el grupo; jump salta
-     a FIN cuando min = 0)
+    next → 1  jump → 3
+    (abre el grupo; jump nombra
+     su propio END)
 
 [1] A      depth 1  quant 1..1
     next → 2
@@ -2273,13 +2288,13 @@ match result:
 [4] FIN    patrón completo</pre>
 
   <p>
-    El patrón se lee de izquierda a derecha mediante <em>next</em>, con <em>jump</em> manejando las aristas no lineales. En el idx 3, el <em>jump</em> del END apunta de vuelta al idx 1, y así itera el cuantificador externo ilimitado; en el idx 0, el <em>jump</em> del BEGIN saltaría más allá del END hasta el idx 4 si el grupo fuera opcional. El runtime nunca tiene que construir un grafo en tiempo de ejecución — simplemente sigue estos dos punteros mientras recorre el array.
+    El patrón se lee de izquierda a derecha mediante <em>next</em>, con <em>jump</em> manejando las aristas no lineales. En el idx 3, el <em>jump</em> del END apunta de vuelta al idx 1, y así itera el cuantificador externo ilimitado; en el idx 0, el <em>jump</em> del BEGIN nombra su END en el idx 3, y si el grupo fuera opcional el salto saldría por el <em>next</em> de ese END hasta el idx 4 sin llegar al END. El runtime nunca tiene que construir un grafo en tiempo de ejecución — simplemente sigue estos dos punteros mientras recorre el array.
   </p>
 
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Atributos por elemento</h4>
 
   <p>
-    Más allá de la forma, cada elemento lleva cuatro atributos lógicos que dirigen el comportamiento del runtime en esa posición:
+    Más allá de la forma, cada elemento lleva cinco atributos lógicos que dirigen el comportamiento del runtime en esa posición:
   </p>
 
   <dl class="transforms">
@@ -2287,8 +2302,11 @@ match result:
     <dd>Invierte el orden de expansión del cuantificador. Los cuantificadores codiciosos prueban "iterar de nuevo" antes que "salir"; los reluctantes prueban "salir" primero. Lo lleva la variable para <code>A+?</code>; lo llevan el BEGIN y el END del grupo para <code>((…)+?)</code>.</dd>
 
     <dt>Empty-loopable</dt>
-    <dd>Activado en los fines de grupo cuyo cuerpo es nullable (<code>(A?)*</code>, <code>(A? B?)+</code>, <code>(A | B*)</code>). Indica al runtime que añada una salida fast-forward junto al loop-back normal, de modo que la guarda de ciclos no mate matches legítimos en grupos que pueden producir iteraciones vacías.</dd>
+    <dd>Activado en los fines de grupo cuyo cuerpo es nullable (<code>(A? B?)+</code>, <code>(A | B*)+</code>; <code>(A?)*</code> se multiplica primero a <code>A*</code> y no deja fin de grupo). Indica al runtime que añada una salida fast-forward junto al loop-back normal por debajo de min, de modo que la guarda de ciclos no mate matches legítimos en grupos que pueden producir iteraciones vacías.</dd>
 
+
+    <dt>Empty-preferred</dt>
+    <dd>Activado en los fines de grupo cuyo cuerpo prefiere el match vacío, como en <code>(A?? B??){2}</code>. Ordena la salida fast-forward por delante del loop-back por debajo de min, donde la codicia del propio grupo no dice nada.</dd>
     <dt>En región absorbible</dt>
     <dd>Marca todo elemento que esté <em>dentro</em> de una región elegible para absorción — usado por el runtime para rastrear si el estado actual sigue en territorio seguro.</dd>
 
@@ -2313,12 +2331,12 @@ match result:
       → return false
   si algún DEFINE depende de match_start
       → return false
-  recorrer el AST y marcar
-  elementos que satisfacen
-  un caso estructural</pre>
+  recorrer el array plano desde
+  el elemento 0 y marcar elementos
+  que satisfacen un caso estructural</pre>
 
   <p>
-    Las tres primeras comprobaciones son a nivel de consulta: corresponden exactamente a las condiciones de §2.7 (lado de la salida: modo SKIP), frame acotado (el límite rompe la monotonicidad) y §2.6 (lado de los datos: <code>FIRST</code> o <code>LAST</code> con desplazamiento en DEFINE). Cuando cualquiera de ellas falla, el análisis no marca banderas y la absorción se deshabilita para toda la consulta. Cuando todas pasan, el recorrido del AST admite tres formas estructurales:
+    Las tres primeras comprobaciones son a nivel de consulta: corresponden exactamente a las condiciones de §2.7 (lado de la salida: modo SKIP), frame acotado (el límite rompe la monotonicidad) y §2.6 (lado de los datos: <code>FIRST</code> o <code>LAST</code> con desplazamiento en DEFINE). Cuando cualquiera de ellas falla, el análisis no marca banderas y la absorción se deshabilita para toda la consulta. Cuando todas pasan, el recorrido admite cuatro formas estructurales:
   </p>
 
   <dl class="transforms">
@@ -2336,13 +2354,19 @@ match result:
 
     <dt>Caso 3 — Grupo cuyo cuerpo comienza con una variable ilimitada</dt>
     <dd>
-      <div class="case-shape"><code>(A+ B)+</code></div>
-      La variable ilimitada inicial es absorbible por sí misma (Caso 1) y protege a los contextos anteriores. La absorción se detiene en cuanto el estado pasa de A — el resto del cuerpo no tiene garantía de monotonicidad, por lo que solo se marcan banderas sobre A.
+      <div class="case-shape"><code>(A+ B)+</code>, <code>(A+ B){2}</code></div>
+      La variable ilimitada inicial es absorbible por sí misma (Caso 1) y protege a los contextos anteriores. La absorción se detiene en cuanto el estado pasa de A — el resto del cuerpo no tiene garantía de monotonicidad, por lo que A recibe ambas banderas, el BEGIN que lo encierra recibe la bandera de región, y B y END no reciben ninguna.
+    </dd>
+
+    <dt>Caso 4 — Alternación</dt>
+    <dd>
+      <div class="case-shape"><code>A+ | B+</code>, <code>A+ | C D</code></div>
+      Cada rama, alcanzada a través de la cadena de separadores, se juzga por sí misma según los casos anteriores; el marcador de alternación recibe la bandera de región cuando alguna rama cumple los requisitos.
     </dd>
   </dl>
 
   <p>
-    Los casos estructurales <em>no cubiertos</em> por estas tres formas son igual de instructivos. <code>A B+</code> no puede absorberse con la regla actual porque la <code>A</code> inicial consume una fila antes de que comience la parte ilimitada, por lo que contextos separados por una fila están en posiciones distintas dentro del cuerpo ilimitado. (Se ha diseñado una extensión posterior, "PREFIX absorption", que maneja prefijos de longitud fija mediante un camino sombra, prevista para un parche separado.) Los cuantificadores reluctantes como <code>A+?</code> quedan excluidos por construcción: la regla de absorción asume semántica codiciosa, donde matches más largos subsumen a los más cortos, y la coincidencia reluctante invierte esa dirección.
+    Los casos estructurales <em>no cubiertos</em> por estas cuatro formas son igual de instructivos. <code>A B+</code> no puede absorberse con la regla actual porque la <code>A</code> inicial consume una fila antes de que comience la parte ilimitada, por lo que contextos separados por una fila están en posiciones distintas dentro del cuerpo ilimitado. Los cuantificadores reluctantes como <code>A+?</code> quedan excluidos por construcción: la regla de absorción asume semántica codiciosa, donde matches más largos subsumen a los más cortos, y la coincidencia reluctante invierte esa dirección.
   </p>
 
   <p>
@@ -2365,14 +2389,17 @@ match result:
       return NULL
 
   guardar current_row_slot
-  obtener fila en targetPos
-    en current_row_slot
+  si targetPos != currentPos:
+      obtener fila en targetPos
+        en nav_slot
+      apuntar el slot externo a nav_slot
   result = eval_inner_expression()
   restaurar current_row_slot
+  copiar el resultado by-ref fuera de nav_slot
   return result</pre>
 
   <p>
-    El truco está en que hay exactamente un slot que guardar y restaurar. La expresión interna — sea cual sea, incluida aritmética, llamadas a función u otras referencias a columnas — se ejecuta contra el slot intercambiado usando la misma ruta de evaluación que usaría para la fila actual. Sin evaluador alternativo, sin slot sombra, sin copia de tupla.
+    El truco está en que hay exactamente un slot que guardar y restaurar. La expresión interna — sea cual sea, incluida aritmética, llamadas a función u otras referencias a columnas — se ejecuta contra el slot intercambiado usando la misma ruta de evaluación que usaría para la fila actual. Sin evaluador alternativo y sin un slot por referencia; cuando el destino es la fila actual, la obtención y el intercambio se omiten por completo. La obtención copia la fila destino en el slot de navegación (salvo que el slot ya la contenga), y el paso de restauración copia un resultado pasado por referencia a la memoria por tupla para que la siguiente obtención no pueda liberarlo.
   </p>
 
   <p>
@@ -2391,7 +2418,7 @@ match result:
   FIRST(n):
       return matchStart + n
   LAST(n):
-      return lastMatchedRow − n
+      return currentPos − n
 
   # compuesto: match-rel, luego paso
   PREV(FIRST(n), m):
@@ -2399,9 +2426,9 @@ match result:
   NEXT(FIRST(n), m):
       return (matchStart + n) + m
   PREV(LAST(n), m):
-      return (lastMatchedRow − n) − m
+      return (currentPos − n) − m
   NEXT(LAST(n), m):
-      return (lastMatchedRow − n) + m
+      return (currentPos − n) + m
 
   validar contra el rango apropiado
   (rango del match para FIRST/LAST interno,
@@ -2412,7 +2439,7 @@ match result:
   </p>
 
   <p>
-    La clasificación de las llamadas de navegación es la contribución del planner a la decisión de absorción. El planner recorre cada expresión DEFINE y clasifica cada variable en uno de dos cubos, según si todos los contextos calcularán el <em>mismo</em> booleano en la misma fila, o cada contexto calculará el <em>suyo propio</em>. El cubo determina dos cosas en tiempo de ejecución: cuántas veces se evalúa la variable (una compartida, o una por cada contexto afectado — §3.5 Fase 1), y si el estado circundante es elegible para absorción de contextos (§2.5 vs §2.6).
+    La clasificación de las llamadas de navegación es la contribución del planner a la decisión de absorción. El planner recorre cada expresión DEFINE y clasifica cada variable en uno de dos cubos, según si todos los contextos calcularán el <em>mismo</em> booleano en la misma fila, o cada contexto calculará el <em>suyo propio</em>. El cubo determina dos cosas en tiempo de ejecución: cuántas veces se evalúa la variable (una compartida, o una por cada contexto afectado — §3.5 Fase 1), y si la absorción de contextos es posible en absoluto (§2.5 vs §2.6): una sola variable dependiente del inicio de match la deshabilita para todo el patrón.
   </p>
 
   <div class="fate fate-same">
@@ -2444,31 +2471,31 @@ match result:
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Presupuesto de retención</h4>
 
   <p>
-    La navegación accede a filas que la maquinaria de funciones de ventana ya habría dejado pasar. Para mantener esas filas disponibles, el executor se construye sobre un tuplestore que retiene una ventana deslizante de filas recientes; la pregunta es cuán amplia debe ser esa ventana. El parche lo decide en tiempo de compilación, a partir de dos desplazamientos complementarios:
+    La navegación accede a filas que la maquinaria de funciones de ventana ya habría dejado pasar. Para mantener esas filas disponibles, el executor se construye sobre un tuplestore que retiene una ventana deslizante de filas recientes; la pregunta es cuán amplia debe ser esa ventana. El executor lo calcula a partir de dos desplazamientos complementarios, resolviendo cada desplazamiento una vez por scan (los constantes también en la inicialización del executor, para que el EXPLAIN simple pueda mostrarlos):
   </p>
 
   <dl class="transforms">
     <dt>Presupuesto de lookback</dt>
     <dd>
       Cuánto hacia atrás desde la fila actual podría llegar cualquier llamada DEFINE.
-      <div class="meta-line"><strong>Contribuyentes:</strong> <code>PREV</code>, <code>LAST</code> con desplazamiento, <code>PREV(LAST(...))</code>, <code>NEXT(LAST(...))</code></div>
+      <div class="meta-line"><strong>Contribuyentes:</strong> <code>PREV</code>, <code>LAST</code> (cualquier desplazamiento, incluido el 0 por defecto), <code>PREV(LAST(...))</code>, <code>NEXT(LAST(...))</code></div>
     </dd>
 
     <dt>Presupuesto de lookahead-desde-inicio</dt>
     <dd>
-      Cuánto hacia adelante (o hacia atrás, cuando es negativo) desde el inicio del match del contexto vivo más antiguo podría llegar cualquier llamada DEFINE.
+      El alcance mínimo hacia adelante (hacia atrás, cuando es negativo) desde el inicio del match del contexto vivo más antiguo — la fila más temprana que cualquier llamada DEFINE podría necesitar.
       <div class="meta-line"><strong>Contribuyentes:</strong> <code>FIRST</code>, <code>PREV(FIRST(...))</code>, <code>NEXT(FIRST(...))</code></div>
     </dd>
   </dl>
 
   <p>
-    En tiempo de ejecución, la marca de recorte del tuplestore se fija en la más temprana de dos posiciones — la fila actual menos el presupuesto de lookback, y el inicio del match del contexto vivo más antiguo más el presupuesto de lookahead. Nada anterior a esa marca puede ser alcanzado por ninguna llamada de navegación en ningún contexto vivo, y el tuplestore es libre de descartarlo. Los dos contadores <em>Nav Mark</em> que reporta EXPLAIN (§3.7) — <em>Lookback</em> y <em>Lookahead</em> — son los picos medidos de los dos presupuestos, lo más profundo que el executor llegó a alcanzar en cualquier dirección durante la consulta.
+    En tiempo de ejecución, la marca de recorte del tuplestore se fija en la más temprana de dos posiciones — la fila actual menos el presupuesto de lookback, y el inicio del match del contexto vivo más antiguo más el presupuesto de lookahead. Nada anterior a esa marca puede ser alcanzado por ninguna llamada de navegación en ningún contexto vivo, y el tuplestore es libre de descartarlo. Las líneas <em>Nav Mark</em> que reporta EXPLAIN (§3.7) — <em>Lookback</em> y <em>Lookahead</em> — son estos dos presupuestos, no picos medidos. Cada una se imprime solo cuando alguna navegación la alimenta y se muestra incluso sin <code>ANALYZE</code>; un desplazamiento cuyo valor solo se conoce en tiempo de ejecución (un parámetro de un plan genérico, por ejemplo) imprime <code>runtime</code> bajo el EXPLAIN simple y su valor resuelto bajo EXPLAIN ANALYZE, y <code>retain all</code> (Lookback) o <code>infinite</code> (Lookahead) señala un desplazamiento que desborda.
   </p>
 
   <h3>3.4 Límites del match — SKIP, INITIAL y frame acotado</h3>
 
   <p>
-    Un match exitoso se registra como un pequeño paquete de valores: una bandera de validez, una bandera de éxito/fracaso, la fila en la que comienza el match y el número de filas que consumió. Cuando la bandera de validez está activa, las consultas posteriores al executor — "¿está esta fila dentro de un match?" — pueden responderse en O(1) inspeccionando el paquete. Una longitud cero es un resultado real, no un error: representa un patrón que coincidió sin consumir ninguna fila, lo que el executor debe distinguir de "no se ha intentado ningún match en esta posición todavía".
+    El resultado de un match se registra como dos valores: la fila en la que comienza el match y su longitud. Un inicio negativo significa que la posición aún no se ha evaluado; una vez fijado el inicio, las consultas posteriores al executor — "¿está esta fila dentro de un match?" — pueden responderse en O(1) inspeccionando el par. La longitud codifica el resultado: -1 para una fila sin match, 0 para un match vacío y el número de filas para un match real. Una longitud cero es un resultado real, no un error: representa un patrón que coincidió sin consumir ninguna fila, lo que el executor debe distinguir tanto de una fila sin match como de "no se ha intentado ningún match en esta posición todavía".
   </p>
 
   <p>
@@ -2476,7 +2503,7 @@ match result:
   </p>
 
   <p>
-    <code>AFTER MATCH SKIP TO NEXT ROW</code> se mueve solo a la fila siguiente al <em>inicio</em> del match, permitiendo matches solapados; el planner deshabilita por tanto la absorción para todo el plan de consulta cuando este modo está en vigor.
+    <code>AFTER MATCH SKIP TO NEXT ROW</code> se mueve solo a la fila siguiente al <em>inicio</em> del match, permitiendo matches solapados; el planner deshabilita por tanto la absorción para el patrón de esa ventana cuando este modo está en vigor.
   </p>
 
   <p>
@@ -2490,20 +2517,20 @@ match result:
   <h3>3.5 El motor por fila de tres fases</h3>
 
   <p>
-    El driver por fila del executor es invocado por la maquinaria circundante de funciones de ventana cada vez que necesita saber si una fila dada pertenece a un frame coincidente. El driver encuentra o crea el contexto para la posición de inicio actual, evalúa cada predicado DEFINE una vez contra la fila actual para producir un array booleano por variable, y luego avanza el NFA en una fila. El paso hacia adelante en sí son tres fases en orden fijo — Match, Absorb, Advance — envueltas en el mismo bucle externo:
+    El driver por fila del executor es invocado por la maquinaria circundante de funciones de ventana cada vez que necesita saber si una fila dada pertenece a un frame coincidente. El driver encuentra o crea el contexto para la posición de inicio actual y luego avanza el NFA fila a fila — reiniciando un array de coincidencias por variable a "no evaluado" en cada fila — hasta que ese contexto no tiene estados vivos o termina la partición. Los predicados DEFINE se evalúan de forma perezosa: una variable se evalúa la primera vez que algún estado la consume, por lo que una variable que ningún estado vivo prueba en esta fila nunca se evalúa. El paso hacia adelante en sí son tres fases en orden fijo — Match, Absorb, Advance — envueltas en el mismo bucle externo:
   </p>
 
   <pre class="flat">processRow(currentPos):
 
   # Fase 1 — MATCH (convergencia)
   para cada contexto:
-      si contexto excede el frame acotado:
+      si contexto alcanzó el fin de su frame:
           forzar mismatch (finalizar pronto)
           continue
       si matchStartRow difiere de
          la posición de evaluación compartida:
-          re-evaluar variables DEFINE
-          dependientes del match-start (§3.3)
+          reiniciar a no evaluadas las variables
+          DEFINE dependientes del match-start (§3.3)
       match(context, varMatched)
 
   # Fase 2 — ABSORB
@@ -2513,7 +2540,11 @@ match result:
 
   # Fase 3 — ADVANCE (divergencia)
   para cada contexto:
-      advance(context, currentPos)</pre>
+      advance(context, currentPos)
+      si registró un match y
+         SKIP PAST LAST ROW:
+          podar contextos posteriores que
+          comienzan dentro del match</pre>
 
   <p>
     El orden no es una elección estilística. Match debe ejecutarse primero porque la absorción compara conteos <em>posteriores al match</em>; ejecutar Absorb antes de Match compararía estados a punto de morir. Advance debe ejecutarse el último porque es la única fase que crea nuevos estados — expande cada estado superviviente mediante transiciones épsilon hasta que cada uno llega a una variable a la espera de la siguiente fila. Ejecutar Absorb después de Advance significaría comparar sucesores ya divergidos, perdiendo el punto en que los estados son comparables de forma más limpia.
@@ -2528,9 +2559,12 @@ match result:
   <pre class="flat">match(context, varMatched):
   para cada estado en contexto:
       elem = pattern[state.elemIdx]
-      si elem no es una variable:
-          continue   # advance lo maneja
+      assert elem es una variable
+          # advance solo deja variables
 
+      si varMatched[elem.varId] está
+         sin evaluar:
+          evaluar su DEFINE ahora
       si no varMatched[elem.varId]:
           descarta estado   # rama muerta
           continue
@@ -2567,7 +2601,8 @@ match result:
   <pre class="flat">absorb_contexts():
   para ctx desde la cola hacia atrás:
       si ctx está finalizado
-         o tiene algún estado no absorbible:
+         o tiene algún estado no absorbible
+         o tiene un match registrado:
           saltar
       para older desde ctx.prev hacia atrás:
           si older está finalizado
@@ -2596,7 +2631,7 @@ covered(older, newer):
   </p>
 
   <p>
-    La segunda es el par asimétrico de banderas de cada contexto: <em>has-absorbable-state</em> responde a "¿podría este contexto absorber a uno más nuevo?" y es monótona (solo puede pasar de true a false a medida que mueren estados), mientras que <em>all-states-absorbable</em> responde a "¿podría ser absorbido este contexto?" y es dinámica (vuelve a true cuando se elimina un estado no absorbible). Ambas banderas se comprueban en tiempo constante antes incluso de comenzar el escaneo de cobertura, por lo que la absorción solo paga su coste completo en contextos con una posibilidad real de ser absorbidos.
+    La segunda es el par asimétrico de banderas de cada contexto: <em>has-absorbable-state</em> responde a "¿podría este contexto absorber a uno más nuevo?" y es monótona (solo puede pasar de true a false a medida que mueren estados), mientras que <em>all-states-absorbable</em> responde a "¿podría ser absorbido este contexto?" y es dinámica (vuelve a true cuando se elimina un estado no absorbible) hasta que el contexto registra un match, lo que la fija en false — absorberlo liberaría un match que ningún contexto absorbente puede reproducir. Ambas banderas se comprueban en tiempo constante antes incluso de comenzar el escaneo de cobertura, por lo que la absorción solo paga su coste completo en contextos con una posibilidad real de ser absorbidos.
   </p>
 
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Fase 3 — Advance</h4>
@@ -2610,7 +2645,7 @@ covered(older, newer):
   reconstruye ctx.states desde cero
   para cada estado en orden léxico:
       limpia el bitmap de elementos visitados
-      advance_state(state)   # DFS
+      limpia el bitmap de visitados
 
       # Preferencia: una vez que un DFS
       # alcanza FIN, los estados restantes
@@ -2623,21 +2658,23 @@ covered(older, newer):
 advance_state(state):
   camina vía state.elemIdx,
   recursa por:
-    ramas ALT (en orden),
+    ramas ALT (en orden, deteniéndose
+               una vez registrado FIN),
     BEGIN (entra al grupo; más camino
            opcional de salto si min = 0),
     END (loop back / exit / fast-forward —
          ver abajo),
     FIN (registra matchEndRow,
-         guarda matchedState, y poda
-         contextos posteriores dentro del
-         rango del candidato — ver abajo),
+         guarda matchedState, y marca
+         el contexto para que se poden
+         los contextos posteriores dentro
+         del rango del candidato — ver abajo),
   deteniéndose en cada variable encontrada:
       añade estado a ctx.states
       (deduplicando por elemIdx + counts)</pre>
 
   <p>
-    Registrar un estado que alcanzó FIN hace más que simplemente marcar el match candidato. Bajo <code>AFTER MATCH SKIP PAST LAST ROW</code>, el siguiente match reportable debe comenzar estrictamente más allá del actual — por lo que en el momento en que se registra un candidato, todo contexto subsiguiente cuya fila de inicio caiga dentro del rango del candidato se poda de inmediato, aun cuando el contexto que llegó a FIN pueda seguir buscando un match más largo mediante fallback codicioso.
+    Registrar un estado que alcanzó FIN hace más que simplemente marcar el match candidato. Bajo <code>AFTER MATCH SKIP PAST LAST ROW</code>, el siguiente match reportable debe comenzar estrictamente más allá del actual — por lo que, una vez que Advance ha terminado con el contexto que registró un candidato, todo contexto subsiguiente cuya fila de inicio caiga dentro del rango del candidato se poda en la misma fila, aun cuando el contexto que llegó a FIN pueda seguir buscando un match más largo mediante fallback codicioso.
   </p>
 
   <p>
@@ -2645,7 +2682,7 @@ advance_state(state):
   </p>
 
   <p>
-    Este es uno de los dos pasos de poda en tiempo de FIN — el otro, descrito antes en esta sección como parte de Advance, descarta estados léxicamente inferiores dentro del mismo contexto.
+    Este es el paso de poda en tiempo de FIN entre contextos. Dentro del contexto, FIN también corta el trabajo léxicamente inferior: Advance descarta los estados restantes en cola (descrito antes en esta sección), y dentro de un mismo DFS todo camino menos preferido — ramas ALT posteriores, el otro de los caminos de salto y entrada de BEGIN, el camino de entrada de una variable reluctante, el otro de los caminos de loop y exit de END — se detiene una vez registrado un match, de modo que un advance registra como mucho un match.
   </p>
 
   <p>
@@ -2662,9 +2699,10 @@ advance_state(state):
           clona también un estado fast-forward
           que sale del grupo con
           count satisfecho
-          (rescata matches legítimos
-           que la guarda de ciclos
-           eliminaría de otro modo)
+          (primero fast-forward si el
+           cuerpo prefiere vacío; el
+           segundo camino se descarta si
+           el primero alcanzó FIN)
 
   elif count >= elem.max:
       reinicia counts en esta profundidad
@@ -2677,8 +2715,11 @@ advance_state(state):
       construye un estado de salida
       (counts en esta profundidad reiniciados)
       si greedy:
-          primero loop, luego exit
-          # prefiere más largo
+          primero loop
+          si loop alcanzó FIN:
+              descarta el exit
+              # prefiere más largo
+          si no, exit en segundo lugar
       si no (reluctant):
           primero exit
           si exit alcanzó FIN:
@@ -2693,35 +2734,31 @@ advance_state(state):
   <h4 style="margin:18px 0 10px; font-size:15px; color:var(--pg-dark); font-weight:700;">Grupos empty-loopable</h4>
 
   <p>
-    Un caso sutil que el runtime tiene que desactivar es el <em>grupo nullable</em> — un grupo cuyo cuerpo puede coincidir con cero filas porque todo hijo del cuerpo es a su vez opcional. Los patrones como <code>(A?)*</code>, <code>(A? B?)+</code> y <code>(A | B*)</code> tienen todos esta propiedad: según los datos, el cuerpo puede completar una iteración sin consumir ninguna fila. Eso está bien en principio, pero crea un peligro real para la expansión épsilon del NFA. Si el cuerpo produce un match vacío, el elemento END vuelve al BEGIN, el cuerpo vuelve a producir un match vacío, BEGIN vuelve a END, y así sucesivamente. Sin algo que lo detenga, el DFS de Advance nunca terminaría.
+    Un caso sutil que el runtime tiene que desactivar es el <em>grupo nullable</em> — un grupo cuyo cuerpo puede coincidir con cero filas porque todo hijo del cuerpo es a su vez opcional. Los patrones como <code>(A? B?)+</code> y <code>(A | B*)+</code> tienen esta propiedad: según los datos, el cuerpo puede completar una iteración sin consumir ninguna fila. (Un único hijo opcional como <code>(A?)*</code> se reescribe a <code>A*</code> en tiempo de compilación y no deja ningún grupo.) Eso está bien en principio, pero crea un peligro real para la expansión épsilon del NFA. Si el cuerpo produce un match vacío, el elemento END vuelve al cuerpo (su jump es el primer hijo del grupo), el cuerpo vuelve a producir un match vacío, llega de nuevo a END, y así sucesivamente. Sin algo que lo detenga, el DFS de Advance nunca terminaría.
   </p>
 
   <p>
-    El runtime lo detiene con un bitmap de elementos visitados (un bit por elemento del patrón), borrado antes de la expansión DFS de cada estado: en cuanto algún elemento se visita por segunda vez dentro de la misma expansión, ese camino se abandona. La guarda de ciclos es incondicional y barata, pero tiene un efecto colateral — también puede abandonar caminos que <em>deberían</em> alcanzar el límite inferior mediante iteraciones vacías legítimas. Tome <code>(A?){2,3}</code> sin que ninguna <code>A</code> coincida en el flujo de filas:
+    La guarda se decide en tiempo de compilación y se actúa sobre ella en tiempo de ejecución. Cada vez que el planner ve un grupo cuyo cuerpo es nullable, etiqueta el elemento END de ese grupo como <em>empty-loopable</em>. El runtime mantiene un bitmap de visitados, borrado antes de la expansión DFS de cada estado, en el que solo se marcan esos END etiquetados — nada más puede formar un ciclo, porque cualquier otro loop-back ha consumido una fila. Llegar a un END marcado significa que el cuerpo acaba de derivar una iteración vacía, y el estado no se descarta: en o por encima del límite inferior sale del grupo ahí (una iteración vacía detiene el cuantificador), y por debajo de él el estado cae al loop-back normal, de modo que cada llegada vacía sigue incrementando el conteo hasta alcanzar min. Tome <code>(A? B?){2,3}</code> sin que ninguna de las dos variables coincida en el flujo de filas:
   </p>
 
-  <pre class="flat">comportamiento deseado:
-  iter 1: A? coincide con cero filas
-          → END, count = 1 (bajo min)
-  iter 2: A? coincide con cero filas
-          → END, count = 2 (cumple min)
-  sale con un match de longitud cero
-
-lo que hace la guarda de ciclos por sí sola:
-  iter 1: A? omitido → END, count = 1
-          → vuelve a BEGIN
-  iter 2: BEGIN ya visitado
-          → DFS aborta
-  count nunca alcanza min
-  → el match falla (incorrecto)</pre>
+  <pre class="flat">iter 1: A? B? coinciden con cero filas
+        → END, count = 1 (bajo min)
+        END ya marcado (al entrar
+        al grupo), pero bajo min:
+        → vuelve a A?
+iter 2: A? B? coinciden con cero filas
+        → END, count = 2 (cumple min)
+        END ya marcado, en min:
+        → sale del grupo
+sale con un match de longitud cero</pre>
 
   <p>
-    La solución se decide en tiempo de compilación y se actúa sobre ella en tiempo de ejecución. Cada vez que el planner ve un grupo cuyo cuerpo es nullable, etiqueta el elemento END de ese grupo como <em>empty-loopable</em>. En tiempo de ejecución, cuando el manejador de END está a punto de volver al bucle porque el conteo de iteraciones aún está por debajo del límite inferior, la etiqueta empty-loop le indica que clone un estado adicional <em>fast-forward</em> junto al camino normal de loop-back:
+    Por debajo del límite inferior, la etiqueta empty-loop también indica al manejador de END que clone un estado adicional <em>fast-forward</em> junto al camino normal de loop-back:
   </p>
 
   <pre class="flat">advance_end (count por debajo de min):
 
-  camino primario:
+  camino de loop-back:
     vuelve al cuerpo
     (mantiene la puerta abierta para un
      match real, no vacío en la
@@ -2735,7 +2772,7 @@ lo que hace la guarda de ciclos por sí sola:
       restantes como matches vacíos</pre>
 
   <p>
-    Los dos caminos cumplen roles complementarios. El loop-back primario es el que captura el caso en que el cuerpo aún tiene matches reales que producir más adelante — por ejemplo, en <code>(A?){2,3}</code> seguido de datos donde <code>A</code> coincide solo en filas posteriores, el loop-back es lo que permite a las iteraciones segunda y tercera encontrar matches no vacíos. El fast-forward es el que captura el caso en que el cuerpo nunca produce nada: rodea la guarda de ciclos saliendo por completo del grupo, declarando "el resto de las iteraciones requeridas son vacías", y permite que el match tenga éxito con un cuerpo de longitud cero. Ambos estados se añaden al contexto; el que se extienda con éxito gana, y la comprobación de deduplicación en el momento de la inserción impide que cualquiera de los caminos engendre más estados de la cuenta.
+    Los dos caminos cumplen roles complementarios. El loop-back es el que captura el caso en que el cuerpo aún tiene matches reales que producir más adelante — por ejemplo, en <code>(A? B?){2,3}</code> seguido de datos donde <code>A</code> coincide solo en filas posteriores, el loop-back es lo que permite a las iteraciones segunda y tercera encontrar matches no vacíos. El fast-forward sale del grupo de inmediato, declarando "el resto de las iteraciones requeridas son vacías", y permite que el match tenga éxito con un cuerpo de longitud cero. El cuerpo, no la codicia del propio grupo, decide el orden: el fast-forward va primero exactamente cuando el cuerpo prefiere el match vacío (un cuerpo reluctante como <code>(A?? B??)</code>), y si el primer camino llega a FIN el segundo se descarta, de modo que un camino menos preferido no puede reemplazar al match preferido. La comprobación de deduplicación en el momento de la inserción impide que cualquiera de los caminos engendre más estados de la cuenta.
   </p>
 
   <p>
@@ -2745,7 +2782,7 @@ lo que hace la guarda de ciclos por sí sola:
   <h3>3.6 Cómo se mantiene acotado el espacio de estados</h3>
 
   <p>
-    La linealidad del runtime no es el resultado de una única optimización. Es el efecto acumulativo de un conjunto de reglas de poda en capas, cada una capturando una causa distinta de crecimiento del espacio de estados en un punto distinto del ciclo por fila. Algunas se deciden en tiempo de compilación y simplemente se consultan en tiempo de ejecución; otras se disparan dinámicamente. Algunas matan estados individuales; otras matan contextos enteros. Las secciones anteriores introdujeron cada una en su contexto; la tabla siguiente las pone en una sola página.
+    Mantener acotado el runtime no es el resultado de una única optimización. Es el efecto acumulativo de un conjunto de reglas de poda en capas, cada una capturando una causa distinta de crecimiento del espacio de estados en un punto distinto del ciclo por fila. Algunas se deciden en tiempo de compilación y simplemente se consultan en tiempo de ejecución; otras se disparan dinámicamente. Algunas matan estados individuales; otras matan contextos enteros. Las secciones anteriores introdujeron cada una en su contexto; la tabla siguiente las pone en una sola página.
   </p>
 
   <dl class="transforms">
@@ -2756,7 +2793,7 @@ lo que hace la guarda de ciclos por sí sola:
     <dd>Variables que han alcanzado su conteo máximo y que de otro modo dejarían el estado a mitad de iteración; se avanzan a través de fines de grupo de longitud fija para que la absorción pueda comparar en el punto correcto.</dd>
 
     <dt>Absorción de contextos <span class="phase-badge">Absorb</span></dt>
-    <dd>Contextos más nuevos cuyo cada estado está cubierto por un estado de un contexto más antiguo con conteo mayor — ver §2.5 para la regla conceptual, §3.2 para la elegibilidad en tiempo de compilación, §3.5 para la comprobación por par.</dd>
+    <dd>Contextos más nuevos en los que cada estado se encuentra en un punto de comparación y está cubierto por un estado absorbible de un contexto más antiguo en el mismo elemento con un conteo mayor o igual — ver §2.5 para la regla conceptual, §3.2 para la elegibilidad en tiempo de compilación, §3.5 para la comprobación por par.</dd>
 
     <dt>Deduplicación de estados <span class="phase-badge">Advance</span></dt>
     <dd>Estados alcanzados por distintas ramas DFS que acaban en la misma posición con los mismos conteos — solo sobrevive el primero (léxicamente anterior); los equivalentes posteriores se descartan silenciosamente, que es también como se aplica la preferencia (§2.4).</dd>
@@ -2764,54 +2801,57 @@ lo que hace la guarda de ciclos por sí sola:
     <dt>Terminación temprana en FIN (dentro de contexto) <span class="phase-badge">Advance</span></dt>
     <dd>Estados aún pendientes en la cola DFS cuando una rama llega a FIN — por orden léxico, todos los estados restantes son menos preferidos y pueden descartarse de inmediato.</dd>
 
-    <dt>Poda por match candidato (entre contextos) <span class="phase-badge">En FIN</span></dt>
-    <dd>Otros contextos cuya fila de inicio cae dentro del rango del match candidato — el contexto que llegó a FIN puede seguir buscando un match más largo (fallback codicioso), pero bajo <code>AFTER MATCH SKIP PAST LAST ROW</code> cualquier contexto dentro del rango del candidato ya no puede producir una salida reportable, sin importar cómo termine esa búsqueda, y se poda de inmediato.</dd>
+    <dt>Poda por match candidato (entre contextos) <span class="phase-badge">Advance</span></dt>
+    <dd>Otros contextos cuya fila de inicio cae dentro del rango del match candidato — el contexto que llegó a FIN puede seguir buscando un match más largo (fallback codicioso), pero bajo <code>AFTER MATCH SKIP PAST LAST ROW</code> cualquier contexto dentro del rango del candidato ya no puede producir una salida reportable, sin importar cómo termine esa búsqueda, y se poda en cuanto Advance ha terminado con el contexto que registró el candidato.</dd>
 
     <dt>Guarda de ciclos <span class="phase-badge">Advance</span></dt>
-    <dd>Expansiones épsilon que vuelven a visitar el mismo elemento del patrón dentro del mismo DFS — de otro modo, iterarían para siempre en grupos nullable.</dd>
+    <dd>Expansiones épsilon que llegan al END de un grupo nullable ya marcado dentro del mismo DFS (marcado al entrar a través de BEGIN, o en una llegada anterior) — de otro modo, iterarían para siempre; el estado sale del grupo ahí en o por encima del límite inferior, y sigue iterando por debajo de él.</dd>
 
     <dt>Fast-forward de bucle vacío <span class="phase-badge">Advance</span></dt>
-    <dd>Matches legítimos de iteración vacía que la guarda de ciclos mataría en grupos nullable — rodea el ciclo saliendo del grupo con las iteraciones requeridas restantes declaradas vacías.</dd>
+    <dd>Por debajo del límite inferior de un grupo nullable, un camino adicional que sale del grupo con las iteraciones requeridas restantes declaradas vacías, ordenado frente al loop-back según la preferencia del cuerpo.</dd>
 
     <dt>Corte por frame acotado <span class="phase-badge">Match</span></dt>
     <dd>Contextos cuyo match ha alcanzado el límite superior del frame especificado por el usuario — forzados a mismatch para que no puedan extenderse más allá (§3.4).</dd>
   </dl>
 
   <p>
-    Leer las entradas por su badge de fase traza la vida de un contexto: la poda se dispara en cada fila a través de las tres fases principales (Match, Absorb, Advance) y nuevamente al completar el match (En FIN). Leer las descripciones, en cambio, agrupa las reglas por aquello a lo que apuntan: ramas muertas, contextos redundantes, estados equivalentes, bucles infinitos y sobreextensión más allá de los límites impuestos por el usuario.
+    Leer las entradas por su badge de fase traza la vida de un contexto: la poda se dispara en cada fila a través de las tres fases principales (Match, Absorb, Advance). Leer las descripciones, en cambio, agrupa las reglas por aquello a lo que apuntan: ramas muertas, contextos redundantes, estados equivalentes, bucles infinitos y sobreextensión más allá de los límites impuestos por el usuario.
   </p>
 
   <p>
-    Ninguna regla por sí sola sería suficiente. La guarda de ciclos por sí sola mataría matches legítimos en grupos nullable; el fast-forward de bucle vacío por sí solo no detendría los bucles épsilon infinitos; la absorción por sí sola consolidaría en exceso cuando DEFINE referencia el inicio de match; la deduplicación por sí sola no eliminaría <em>contextos</em> redundantes, solo <em>estados</em> redundantes. El runtime se mantiene lineal en los casos que importan — <code>PATTERN (A+ B+ C+ D)</code> sobre 100.000 filas, el benchmark del panel ③ del póster — solo porque cada capa captura lo que las capas superiores pasan por alto.
+    Ninguna regla por sí sola sería suficiente. El fast-forward de bucle vacío por sí solo no detendría los bucles épsilon infinitos; la absorción por sí sola consolidaría en exceso cuando DEFINE referencia el inicio de match; la deduplicación por sí sola no eliminaría <em>contextos</em> redundantes, solo <em>estados</em> redundantes. El runtime se mantiene lineal en los casos que importan — <code>PATTERN (A+ B+ C+ D)</code> sobre 100.000 filas, el benchmark del panel ③ del póster — solo porque cada capa captura lo que las capas superiores pasan por alto. El código fuente documenta casos que las capas no capturan: la deduplicación mantiene separados los estados que solo difieren en conteos por encima de <em>min</em>, de modo que <code>(A{2,} B)+ C</code> con C nunca verdadero mantiene Θ(n²) estados en el pico y crea Θ(n³) de ellos (37 s sobre 320 filas), y una serie de alternaciones totalmente nullable se enumera camino a camino, de modo que <code>(A?|B?){30}</code> tarda más de media hora.
   </p>
 
   <h3>3.7 Salida de EXPLAIN</h3>
 
   <p>
-    <code>EXPLAIN ANALYZE</code> sobre una consulta con RPR expone estadísticas a nivel de NFA que no están presentes para funciones de ventana ordinarias. Se emiten tres grupos de contadores junto al operador de ventana:
+    <code>EXPLAIN ANALYZE</code> sobre una consulta con RPR expone estadísticas a nivel de NFA que no están presentes para funciones de ventana ordinarias. En formato texto se emiten junto al operador de ventana, después de la línea <code>Pattern:</code>, de las líneas <em>Nav Mark</em> que haya (que el <code>EXPLAIN</code> simple también muestra) y de la línea <code>Storage:</code>:
   </p>
 
-  <pre class="flat">NFA States:    peak, total, merged
-NFA Contexts:  peak, total, pruned
-NFA: matched     (len min/max/avg)
-NFA: mismatched  (len min/max/avg)
-NFA: absorbed    (len min/max/avg)
-NFA: skipped     (len min/max/avg)
-Nav Mark Lookback:  <count> | runtime | retain all
-Nav Mark Lookahead: <count> | runtime | retain all
-  (only when the query uses FIRST,
-   PREV(FIRST(...)), or NEXT(FIRST(...)))</pre>
+  <pre class="flat">Nav Mark Lookback:  &lt;n&gt; | runtime | retain all
+Nav Mark Lookahead: &lt;n&gt; | runtime | infinite
+  (cada una solo cuando DEFINE usa
+   navegación que la alimenta)
+NFA States: N peak, N total, N merged
+NFA Contexts: N peak, N total, N pruned
+NFA: N matched (len min/max/avg),
+     N mismatched (len min/max/avg)
+NFA: N absorbed (len min/max/avg),
+     N skipped (len min/max/avg)
+  (la segunda línea NFA solo cuando
+   algún conteo no es cero; un conteo
+   cero se imprime sin su (len ...))</pre>
 
   <p>
-    Peak y total son instrumentación directa del runtime: cuántos estados llegaron a estar vivos a la vez, cuántos se crearon a lo largo de la vida de la consulta, y cuántos se fusionaron por deduplicación. Los histogramas de longitud de match separan cuatro resultados — matches exitosos, intentos de match fallidos, contextos absorbidos y contextos podados (skipped) sin ser evaluados — y reportarlos con min/max/avg hace visibles de un vistazo las patologías de rendimiento: una ejecución saludable muestra la mayoría de contextos como matched o absorbed, con longitudes mismatched pequeñas.
+    Los formatos distintos de texto emiten cada conteo como su propia propiedad. Peak y total son instrumentación directa del runtime: cuántos estados llegaron a estar vivos a la vez, cuántos se crearon a lo largo de la vida de la consulta, y cuántos se fusionaron por deduplicación; <em>pruned</em> cuenta los contextos que fallaron tras una sola fila. Los histogramas de longitud de match separan cuatro resultados — matches exitosos, intentos de match que fallaron tras más de una fila (mismatched), contextos absorbidos y contextos liberados por <code>AFTER MATCH SKIP PAST LAST ROW</code> porque comenzaron dentro de un match registrado (skipped) — y reportarlos con min/max/avg hace visibles de un vistazo las patologías de rendimiento: una ejecución saludable muestra la mayoría de contextos como matched o absorbed, con longitudes mismatched pequeñas.
   </p>
 
   <p>
-    Los dos contadores <em>Nav Mark</em> reportan el presupuesto de retención del tuplestore que §3.3 deriva en tiempo de compilación. <em>Lookback</em> es el alcance más profundo hacia atrás a través de <code>PREV</code>, <code>LAST</code> con desplazamiento y las formas compuestas con <code>LAST</code> interno; <em>Lookahead</em> es el alcance más profundo hacia adelante (o hacia atrás, cuando es negativo) medido desde el inicio de match del contexto vivo más antiguo, contribuido por <code>FIRST</code> y las formas compuestas con <code>FIRST</code> interno.
+    Los dos contadores <em>Nav Mark</em> reportan el presupuesto de retención del tuplestore que §3.3 deriva de DEFINE. <em>Lookback</em> es el alcance más profundo hacia atrás desde la fila actual a través de <code>PREV</code>, <code>LAST</code> con cualquier desplazamiento (incluido el 0 por defecto) y las formas compuestas con <code>LAST</code> interno; <em>Lookahead</em> es el alcance mínimo hacia adelante (negativo cuando mira antes del inicio de match) medido desde el inicio de match del contexto vivo más antiguo, contribuido por <code>FIRST</code> y las formas compuestas con <code>FIRST</code> interno.
   </p>
 
   <p>
-    Cada contador se imprime como un entero fijo cuando el desplazamiento es constante, "runtime" cuando el desplazamiento es una expresión no constante que debe evaluarse en cada llamada, y "retain all" cuando el runtime necesita un presupuesto ilimitado. Lookahead solo se emite cuando la consulta usa realmente navegación relativa al inicio de match.
+    Cada contador se imprime como un entero fijo cuando el desplazamiento es constante, "runtime" cuando el desplazamiento es una expresión no constante que solo se conoce por scan, y — solo para Lookback — "retain all" cuando el desplazamiento desborda; un Lookahead que desborda imprime "infinite". Cada línea se emite solo cuando alguna navegación en DEFINE la alimenta, y ambas aparecen también bajo el <code>EXPLAIN</code> simple: los desplazamientos constantes se fijan en la inicialización del executor, mientras que un desplazamiento que solo se conoce en tiempo de ejecución (un parámetro de un plan genérico, por ejemplo) imprime "runtime" ahí y su entero resuelto bajo <code>EXPLAIN ANALYZE</code>.
   </p>
 
   <p>
@@ -2819,7 +2859,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   </p>
 
   <p>
-    Más allá de los contadores, <code>EXPLAIN</code> también reproduce fielmente las cláusulas <code>PATTERN</code> y <code>DEFINE</code> originales, incluidos los cuantificadores reluctantes, la repetición de grupos y la opción <code>AFTER MATCH SKIP</code>. La implementación se esfuerza por hacer estable este round-trip para que <code>pg_dump</code> y <code>pg_upgrade</code> puedan preservar los objetos RPR sin deriva semántica — la suite de regresión bajo <code>rpr_explain</code> lo verifica caso por caso (véase §4).
+    Más allá de los contadores, <code>EXPLAIN</code> imprime una línea <code>Pattern:</code> construida a partir del array de elementos compilado, por lo que muestra el patrón tras las reescrituras en tiempo de compilación (<code>PATTERN (A A)</code> se explica como <code>a{2}</code>) y lleva los marcadores de absorción <code>#</code> (punto de comparación) y <code>~</code> (región absorbible); <code>DEFINE</code> y la opción <code>AFTER MATCH SKIP</code> no se muestran. Reproducir las cláusulas tal como se escribieron, incluidos los cuantificadores reluctantes, la repetición de grupos y la opción de skip, es tarea de <code>pg_get_viewdef()</code>, que se esfuerza por hacer estable este round-trip para que <code>pg_dump</code> y <code>pg_upgrade</code> puedan preservar los objetos RPR sin deriva semántica — la suite de regresión bajo <code>rpr_explain</code> lo verifica caso por caso (véase §4).
   </p>
 </section>
 
@@ -2828,15 +2868,15 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h2><span class="sec-num">§4.</span> Pruebas — mapa de cobertura</h2>
 
   <p>
-    El parche se distribuye con cinco suites de regresión que en conjunto ejercitan cada capa descrita en §3 — aproximadamente 13.000 líneas de SQL, cada suite centrada en una preocupación distinta. La división es deliberada: mantener separadas las cuestiones del parser, la corrección del runtime, las interacciones del planner y el formato de salida hace los fallos más fáciles de localizar, y evita que un cambio sin relación en una capa invalide accidentalmente pruebas de otra. Las cinco suites son:
+    El parche se distribuye con cinco suites de regresión que en conjunto ejercitan cada capa descrita en §3 — aproximadamente 22.000 líneas de SQL, cada suite centrada en una preocupación distinta. La división es deliberada: mantener separadas las cuestiones del parser, la corrección del runtime, las interacciones del planner y el formato de salida hace los fallos más fáciles de localizar, y evita que un cambio sin relación en una capa invalide accidentalmente pruebas de otra. Las cinco suites son:
   </p>
 
   <dl class="transforms">
     <dt>rpr</dt>
-    <dd>Semántica de consulta de extremo a extremo — escenarios realistas de ventana sobre datos bursátiles sintéticos (forma en V, forma en W, subidas consecutivas, inversiones).</dd>
+    <dd>Integración con la cláusula WINDOW — escenarios realistas de ventana sobre datos bursátiles sintéticos (forma en V, forma en W, subidas consecutivas, inversiones), además de la semántica de navegación y los errores de restricción de DEFINE.</dd>
 
     <dt>rpr_base</dt>
-    <dd>Capa del parser — aceptación de palabras clave, formas sintácticas, cuantificadores, parseo de navegación, mensajes de error y estabilidad del round-trip pg_dump/pg_upgrade.</dd>
+    <dd>Capa del parser — aceptación de palabras clave, formas sintácticas, cuantificadores, parseo de navegación, mensajes de error y estabilidad del round-trip pg_dump/pg_upgrade; además de una capa del planner — optimización de patrones, banderas de absorción, fallback de optimización, integración con el planner.</dd>
 
     <dt>rpr_nfa</dt>
     <dd>Runtime del NFA — el bucle de tres fases, la absorción en cada forma absorbible y los casos límite del ciclo de vida del contexto.</dd>
@@ -2851,7 +2891,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.1 rpr — escenarios de extremo a extremo</h3>
 
   <p>
-    La suite de escenarios es la cara pública del conjunto de pruebas: utiliza un dataset sintético de precios bursátiles de unas 1.600 filas y ejecuta sobre él consultas realistas — recuperación en V, forma en W (doble suelo), subidas y caídas consecutivas, patrones de inversión, particiones multi-símbolo. Es la única suite donde las entradas y salidas se leen como consultas que un usuario podría escribir realmente; las demás son deliberadamente reductivas, centradas en una sola capa cada vez.
+    La suite de escenarios es la cara pública del conjunto de pruebas: utiliza un dataset sintético de precios bursátiles de unas 1.600 filas y ejecuta sobre él consultas realistas — recuperación en V, forma en W (doble suelo), subidas y caídas consecutivas, patrones de inversión, particiones multi-símbolo. Estos escenarios son las únicas pruebas cuyas entradas y salidas se leen como consultas que un usuario podría escribir realmente; el resto del archivo, como las demás suites, es reductivo — anidamiento de <code>PREV</code>/<code>NEXT</code> y errores de desplazamiento no constante, reglas de referencia en DEFINE y semántica de los desplazamientos de navegación.
   </p>
 
   <p>
@@ -2861,17 +2901,17 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.2 rpr_base — la superficie del parser</h3>
 
   <p>
-    La suite base es la más grande, y lo es por una razón: es responsable de demostrar que cada pieza legal de sintaxis en §1.2 realmente se parsea, que cada pieza ilegal en §1.3 se rechaza con un error útil, y que cada forma aceptada sobrevive a un round-trip de serialización. La mayor parte está formada por fragmentos pequeños y focalizados — uno por característica sintáctica — en lugar de consultas largas y realistas, porque el objetivo es la cobertura, no el realismo de escenarios.
+    La suite base es la más grande, y lo es por una razón: es responsable de demostrar que cada pieza legal de sintaxis en §1.2 realmente se parsea, que cada pieza ilegal en §1.3 se rechaza con un error útil, y que cada forma aceptada sobrevive a un round-trip de serialización. La mayor parte está formada por fragmentos pequeños y focalizados — uno por característica sintáctica — en lugar de consultas largas y realistas, porque el objetivo es la cobertura, no el realismo de escenarios. Una segunda parte, la capa del planner, cubre la optimización de patrones, la visualización y el análisis de las banderas de absorción, el fallback de optimización y la integración con el planner (subconsultas, joins, operaciones de conjuntos, ordenación y agrupación).
   </p>
 
   <p>
-    Las pruebas de serialización merecen atención especial. Los objetos RPR (vistas, vistas materializadas, salida de pg_dump) deben hacer round-trip a través de la representación del catálogo sin deriva semántica, incluidas sutilezas como la bandera reluctant de un cuantificador o la forma exacta de una expresión de navegación compuesta. Un pequeño conjunto de objetos específicos para serialización (las vistas <code>rpr_serial_v*</code> y sus tablas de respaldo) se <em>deja intencionadamente en su sitio</em> al final de la ejecución, de modo que la infraestructura de regresión circundante pueda recogerlos y ejercitar <code>pg_dump</code> y <code>pg_upgrade</code> contra ellos. El resto del andamiaje de prueba se elimina como de costumbre. Los bugs detectados de este modo (como una bandera reluctant que se pierde entre el deparse y el re-parse) solo afloran cuando el round-trip se ejercita de extremo a extremo.
+    Las pruebas de serialización merecen atención especial. Los objetos RPR (vistas, vistas materializadas, salida de pg_dump) deben hacer round-trip a través de la representación del catálogo sin deriva semántica, incluidas sutilezas como la bandera reluctant de un cuantificador o la forma exacta de una expresión de navegación compuesta. Un pequeño conjunto de objetos específicos para serialización (las vistas <code>rpr_serial_v*</code> y sus tablas de respaldo) se <em>deja intencionadamente en su sitio</em> al final de la ejecución, de modo que la infraestructura de regresión circundante pueda recogerlos y ejercitar <code>pg_dump</code> y <code>pg_upgrade</code> contra ellos. El resto del andamiaje de prueba se elimina como de costumbre. Defectos como una bandera reluctant que se pierde entre el deparse y el re-parse solo afloran cuando el round-trip se ejercita de extremo a extremo.
   </p>
 
   <h3>4.3 rpr_nfa — el motor de ejecución</h3>
 
   <p>
-    Esta es la suite que ejercita cada mecanismo descrito en §3.5 y §3.6. Sus pruebas siguen un patrón consistente: una tabla de entrada cuyas filas son arrays booleanos explícitos que declaran qué variables DEFINE coinciden en cada fila, emparejada con un patrón que sondea un comportamiento específico del runtime. El idiom del array booleano desacopla la prueba del runtime de la maquinaria de evaluación de DEFINE — lo que se está probando es "dado que estas variables coinciden aquí, ¿produce el bucle del NFA el tramo de match esperado?" en lugar de "¿calcula correctamente el evaluador de expresiones DEFINE estos booleanos?" El evaluador de DEFINE se prueba en otros sitios (<code>rpr_base</code> para el parseo, <code>rpr</code> para el comportamiento de extremo a extremo).
+    Esta es la suite que ejercita cada mecanismo descrito en §3.5 y §3.6. Sus pruebas siguen un patrón consistente: filas <code>VALUES</code> en línea que llevan un array de nombres de variable que declara qué variables DEFINE coinciden en cada fila, emparejadas con un patrón que sondea un comportamiento específico del runtime. El idiom del array desacopla la prueba del runtime de la maquinaria de evaluación de DEFINE — lo que se está probando es "dado que estas variables coinciden aquí, ¿produce el bucle del NFA el tramo de match esperado?" en lugar de "¿calcula correctamente el evaluador de expresiones DEFINE estos booleanos?" El evaluador de DEFINE se prueba en otros sitios (<code>rpr_base</code> para el parseo, <code>rpr</code> para el comportamiento de extremo a extremo).
   </p>
 
   <p>
@@ -2921,11 +2961,11 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.4 rpr_explain — estabilidad de la salida</h3>
 
   <p>
-    La salida de EXPLAIN forma parte del contrato de cara al usuario — herramientas de terceros (autocompletado de psql, paneles de monitorización, scrapers de logs) la parsean, y cambios que parecen cosméticos pueden romperlas. La suite <code>rpr_explain</code> verifica tres cosas:
+    La salida de EXPLAIN forma parte del contrato de cara al usuario — herramientas de terceros (paneles de monitorización, scrapers de logs) la parsean, y cambios que parecen cosméticos pueden romperlas. La suite <code>rpr_explain</code> verifica tres cosas:
   </p>
 
   <ul style="margin: 12px 0 18px 22px; line-height: 1.65;">
-    <li><strong>Los contadores del NFA aparecen en el sitio correcto</strong> — las estadísticas por WindowAgg (peak/total/merged states, peak/total/pruned contexts, histogramas de longitud para matched/mismatched/absorbed/skipped, Nav Mark Lookback y — cuando se usa navegación relativa al inicio de match — Nav Mark Lookahead) aparecen todas bajo <code>EXPLAIN ANALYZE</code> con las etiquetas documentadas.</li>
+    <li><strong>Los contadores del NFA aparecen en el sitio correcto</strong> — las estadísticas por WindowAgg (peak/total/merged states, peak/total/pruned contexts, histogramas de longitud para matched/mismatched/absorbed/skipped) aparecen bajo <code>EXPLAIN ANALYZE</code> en texto, JSON y XML con las etiquetas documentadas, y Nav Mark Lookback y Lookahead aparecen exactamente cuando la navegación en DEFINE los alimenta.</li>
     <li><strong>Los patrones se deparsean correctamente</strong> — toda forma de cuantificador, incluidas las variantes reluctantes y las formas acotadas; toda alternación; todo grupo; toda forma de <code>AFTER MATCH SKIP</code>; <code>INITIAL</code>; llamadas de navegación con desplazamientos; navegación compuesta. El texto deparseado debe hacer round-trip de vuelta por el parser sin cambios.</li>
     <li><strong>El comillado de identificadores es correcto</strong> — las variables de patrón y las expresiones DEFINE se emiten con las mismas reglas de comillado que los identificadores SQL ordinarios, de modo que nombres de variable inusuales no rompen la salida de <code>pg_dump</code>.</li>
   </ul>
@@ -2937,12 +2977,12 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <h3>4.5 rpr_integration — interacciones del planner</h3>
 
   <p>
-    El planner de PostgreSQL tiene muchas optimizaciones que operan sobre consultas de ventana — canonicalización de frames, pushdown de run-condition, deduplicación de ventanas idénticas, proyección de salida no usada, transiciones inversas de moving-aggregate — y cada una de ellas se diseñó sin RPR en mente. La mayoría son inseguras de aplicar cuando una ventana tiene una cláusula <code>PATTERN</code>: el frame es parte del contrato de match, la salida coincidente ya no es monótona en ningún sentido obvio, y dos ventanas con la misma especificación pero distintos DEFINE producen resultados genuinamente diferentes. La suite de integración verifica que cada una de estas optimizaciones está correctamente deshabilitada o evitada para ventanas RPR:
+    El planner de PostgreSQL tiene muchas optimizaciones que operan sobre consultas de ventana — canonicalización de frames, pushdown de run-condition, deduplicación de ventanas idénticas, proyección de salida no usada, transiciones inversas de moving-aggregate — y cada una de ellas se diseñó sin RPR en mente. La mayoría son inseguras de aplicar cuando una ventana tiene una cláusula <code>PATTERN</code>: el frame es parte del contrato de match, la salida coincidente ya no es monótona en ningún sentido obvio, y dos ventanas con la misma especificación pero distintos DEFINE producen resultados genuinamente diferentes. La suite de integración verifica cómo trata cada una de estas optimizaciones a las ventanas RPR — la mayoría deben estar deshabilitadas o evitadas:
   </p>
 
   <dl class="transforms">
     <dt>Canonicalización de frame</dt>
-    <dd>El planner normalmente reescribe <code>ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING</code> a <code>ROWS UNBOUNDED PRECEDING</code> para agregaciones monótonas. El frame de RPR es el tramo del match, no una ventana de agregación, y debe permanecer literal.</dd>
+    <dd>El planner normalmente reescribe <code>ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING</code> a <code>ROWS UNBOUNDED PRECEDING</code> para funciones de ventana independientes del frame como <code>row_number</code>, <code>rank</code> y <code>ntile</code>. El frame de RPR es el tramo del match, no una ventana de agregación, y debe permanecer literal.</dd>
 
     <dt>Pushdown de run-condition</dt>
     <dd>Un filtro <code>WHERE</code> monótono sobre la salida de una función de ventana normalmente puede empujarse al operador de ventana como condición de parada. Para RPR esto terminaría la coincidencia de patrones de forma prematura, posiblemente cortando matches a mitad de extensión.</dd>
@@ -2950,18 +2990,18 @@ Nav Mark Lookahead: <count> | runtime | retain all
     <dt>Deduplicación de ventanas (RPR vs no RPR)</dt>
     <dd>Dos ventanas con <code>ORDER BY</code> y frame idénticos normalmente se fusionarían en una. Una ventana RPR y una ventana no RPR nunca pueden compartir estado porque el lado RPR lleva resultados de match.</dd>
 
-    <dt>Deduplicación de ventanas (DEFINE distinto)</dt>
-    <dd>Dos ventanas RPR con el mismo <code>PATTERN</code> pero distintas cláusulas <code>DEFINE</code> producen matches distintos y deben permanecer separadas, aunque su forma estructural sea idéntica.</dd>
+    <dt>Deduplicación de ventanas (DEFINE o SKIP distinto)</dt>
+    <dd>Dos ventanas RPR con el mismo <code>PATTERN</code> pero distintas cláusulas <code>DEFINE</code> o un <code>AFTER MATCH SKIP</code> distinto producen matches distintos y deben permanecer separadas, aunque su forma estructural sea idéntica.</dd>
 
     <dt>Proyección de salida no usada</dt>
-    <dd>Aun si la consulta circundante nunca lee la salida por fila de la ventana, la ventana RPR no puede eliminarse: los efectos colaterales del motor de patrones (qué filas están dentro de qué match) alimentan cómputos de frame reducido en otras partes del plan.</dd>
+    <dd>Esta sí puede aplicarse: cuando la consulta circundante nunca lee la salida de la ventana, la función de ventana pasa a ser NULL y su WindowAgg se elimina, sin cambiar el número de filas. Las pruebas comprueban que las columnas que lee DEFINE siguen llegando al WindowAgg cuando este se mantiene, y que la ventana se conserva cuando se lee su valor.</dd>
 
     <dt>Transiciones inversas de moving-aggregate</dt>
     <dd>Las agregaciones de ventana con función de transición inversa normalmente pueden evaluarse incrementalmente a medida que el frame se mueve. El frame reducido de RPR no es una ventana deslizante; el camino de transición inversa produciría resultados erróneos.</dd>
   </dl>
 
   <p>
-    El patrón a través de estas pruebas es el mismo: cada una proporciona una baseline no RPR que dispara la optimización (y verifica que EXPLAIN la muestre aplicándose), y luego ejecuta una consulta RPR de forma estructuralmente similar y verifica que la optimización <em>no</em> se aplica. Las dos mitades juntas demuestran que la guarda en el planner está haciendo trabajo real, no aprobando cada consulta sin verificación real.
+    Otros casos comprueban que la estimación de costes tiene en cuenta DEFINE, que una subconsulta que contiene una ventana RPR no se aplana, que las expresiones DEFINE no se filtran a un WindowAgg superior y que <code>LIMIT</code> permanece por encima del WindowAgg; un segundo grupo ejecuta RPR junto con CTE, joins, operaciones de conjuntos, sentencias preparadas, tablas particionadas y construcciones similares. La mayoría de los casos protegidos siguen la misma forma: una baseline que dispara la optimización (normalmente una consulta no RPR, comprobada en EXPLAIN), y luego una consulta RPR de forma estructuralmente similar en la que la optimización <em>no</em> se aplica — para el caso de deduplicación por DEFINE/SKIP la baseline son dos ventanas RPR idénticas, y el caso de transición inversa comprueba la evitación con una agregación que registra en el log en lugar de con EXPLAIN. Las dos mitades juntas demuestran que la guarda en el planner está haciendo trabajo real, no aprobando cada consulta sin verificación real.
   </p>
 
   <p>
@@ -3018,27 +3058,28 @@ Nav Mark Lookahead: <count> | runtime | retain all
       </div>
       <dl class="sim-legend-list">
         <dt>type</dt>
-        <dd>nombre de variable, o uno de <code>BEGIN</code> / <code>END</code> (marcadores de grupo), <code>ALT</code> (inicio de alternación), <code>FIN</code> (patrón completo)</dd>
+        <dd>nombre de variable (con mayúsculas/minúsculas normalizadas como en <code>EXPLAIN</code>), o uno de <code>BEGIN</code> / <code>END</code> (marcadores de grupo), <code>ALT</code> (inicio de alternación), <code>SEP</code> (termina cada rama de alternación), <code>FIN</code> (patrón completo)</dd>
         <dt>d</dt>
-        <dd>profundidad de anidamiento del grupo (0 = nivel superior)</dd>
+        <dd>profundidad de anidamiento del grupo (0 = nivel superior; una alternación no añade un nivel)</dd>
         <dt>quant</dt>
         <dd>rango de repetición <code>min..max</code> &mdash; <code>∞</code> significa ilimitado</dd>
         <dt>nx</dt>
-        <dd>"next" &mdash; índice del elemento al que avanzar tras consumir este (<code>·</code> = ninguno)</dd>
+        <dd>"next" &mdash; índice del elemento al que avanzar tras consumir este; para <code>ALT</code> el contenido de la primera rama, para <code>SEP</code> el contenido de la siguiente rama (lo que sigue a la alternación en la última) (<code>·</code> = ninguno)</dd>
         <dt>jp</dt>
-        <dd>"jump" &mdash; destino de bifurcación. ALT encadena alternativas, BEGIN salta un grupo opcional, END vuelve al cuerpo</dd>
+        <dd>"jump" &mdash; enlace de rama. ALT apunta al primer <code>SEP</code> y cada <code>SEP</code> al siguiente, BEGIN apunta a su propio END, END vuelve al primer hijo</dd>
         <dt>flags</dt>
         <dd>
           <code>rel</code> cuantificador reluctante<br>
           <code>elp</code> fin de grupo empty-loopable (cuerpo nullable)<br>
+          <code>epr</code> fin de grupo empty-preferred (el cuerpo prefiere el match vacío)<br>
           <code>rgn</code> dentro de una región absorbible<br>
           <code>abs</code> punto de comparación de absorción
         </dd>
         <dt>markers</dt>
         <dd>
-          Sufijos mostrados tras un cuantificador en el patrón deparseado (vista colapsada):<br>
-          <code>"</code> punto de comparación de absorción (igual que la bandera <code>abs</code>)<br>
-          <code>'</code> dentro de una región absorbible (igual que la bandera <code>rgn</code>)
+          Sufijos mostrados tras un elemento y su cuantificador en el patrón deparseado (vista colapsada), como en <code>EXPLAIN</code>:<br>
+          <code>#</code> punto de comparación de absorción (una variable o fin de grupo con la bandera <code>abs</code>)<br>
+          <code>~</code> dentro de una región absorbible (una variable o fin de grupo con <code>rgn</code> pero sin <code>abs</code>; <code>ALT</code> y <code>BEGIN</code> no reciben marcador)
         </dd>
       </dl>
     </div>
@@ -3053,7 +3094,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   <p>
     <a class="nowrap-link" href="https://www.postgresql.org/message-id/flat/20230625.210509.1276733411677577841.t-ishii%40sranhm.sra.co.jp" target="_blank" rel="noopener">hilo&nbsp;pgsql-hackers</a>
     ·
-    <a class="nowrap-link" href="https://postgr.es/m/20260502.140304.670813149418899420.ishii@postgresql.org" target="_blank" rel="noopener">último&nbsp;parche&nbsp;(v47)</a>
+    <a class="nowrap-link" href="https://postgr.es/m/20261117.181959.2095644820042588039.ishii@postgresql.org" target="_blank" rel="noopener">último&nbsp;parche&nbsp;(v55)</a>
     ·
     <a class="nowrap-link" href="https://commitfest.postgresql.org/patch/4460/" target="_blank" rel="noopener">commitfest&nbsp;#4460</a>
   </p>
@@ -3112,8 +3153,8 @@ Nav Mark Lookahead: <count> | runtime | retain all
     } else if (!history.state || !history.state.sim) {
       history.replaceState({ sim: true }, '', '#simulator');
     }
-    // Mark Simulator chip as active while overlay is shown.
-    chips.forEach(c => c.classList.toggle('active', c.getAttribute('href') === '#simulator'));
+    // Clear the nav chips' active state while the overlay is shown.
+    chips.forEach(c => c.classList.remove('active'));
   }
 
   function closeSim() {
@@ -3167,7 +3208,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   });
 
   // Hash routing: #simulator anywhere triggers an open.
-  // (Hero CTA, sticky nav chip, §5 launch button all point here.)
+  // (The hero CTA points here.)
   function syncFromHash() {
     if (location.hash === '#simulator') {
       openSim();
@@ -3201,27 +3242,39 @@ Nav Mark Lookahead: <count> | runtime | retain all
   const simOutput = document.getElementById('sim-output');
 
   /* ═══════════════════════════════════════════════════════════════
-     SIMULATOR — PG RPR pipeline ported from
-       src/backend/optimizer/plan/rpr.c
-       gram.y row_pattern grammar
-     1:1 port. Variable names mirror C names where reasonable.
+     SIMULATOR — the PG RPR pipeline in JavaScript, ported function by
+     function from
+       gram.y row_pattern grammar        (parser, hand-written here)
+       src/include/optimizer/rpr.h       (constants, flags)
+       src/backend/optimizer/plan/rpr.c  (optimize, scan, fill, finalize,
+                                          absorbability)
+       src/backend/executor/execRPR.c    (match / absorb / advance)
+       src/backend/commands/explain.c    (deparse for the Pattern: line)
+     Names follow the C functions.  Memory management, statistics, frame
+     boundaries, DEFINE evaluation and navigation are left out: each row
+     arrives as the set of variables that are true on it.  The row driver
+     (simStepRow) follows nodeWindowAgg.c for one partition with an
+     unbounded frame end.
   ═══════════════════════════════════════════════════════════════ */
 
   // Constants from src/include/optimizer/rpr.h
   const RPR_QUANTITY_INF      = 0x7fffffff;
+  const RPR_COUNT_INF         = RPR_QUANTITY_INF;
   const RPR_ELEMIDX_INVALID   = -1;
-  const RPR_VARID_MAX         = 251;
-  const RPR_VARID_BEGIN       = 252;
-  const RPR_VARID_END         = 253;
-  const RPR_VARID_ALT         = 254;
-  const RPR_VARID_FIN         = 255;
-  const RPR_DEPTH_MAX         = 254;
+  const RPR_VARID_MAX         = 0xEF;   // 240 variables, varId 0..239
+  const RPR_VARID_BEGIN       = 0xFB;
+  const RPR_VARID_END         = 0xFC;
+  const RPR_VARID_ALT         = 0xFD;
+  const RPR_VARID_SEP         = 0xFE;
+  const RPR_VARID_FIN         = 0xFF;
+  const RPR_DEPTH_MAX         = 255;
   const RPR_ELEMIDX_MAX       = 0x7fff;
 
   const RPR_ELEM_RELUCTANT          = 0x01;
   const RPR_ELEM_EMPTY_LOOP         = 0x02;
-  const RPR_ELEM_ABSORBABLE_BRANCH  = 0x04;
-  const RPR_ELEM_ABSORBABLE         = 0x08;
+  const RPR_ELEM_EMPTY_PREFERRED    = 0x04;
+  const RPR_ELEM_ABSORBABLE_BRANCH  = 0x08;
+  const RPR_ELEM_ABSORBABLE         = 0x10;
 
   /* ── AST node helpers ───────────────────────── */
   function rprMakeNode(kind) {
@@ -3233,6 +3286,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     if (n.children) c.children = n.children.map(rprCloneNode);
     return c;
   }
+  // equal() on RPRPatternNode
   function rprPatternEqual(a, b) {
     if (a.kind !== b.kind) return false;
     if (a.min !== b.min || a.max !== b.max) return false;
@@ -3248,7 +3302,34 @@ Nav Mark Lookahead: <count> | runtime | retain all
     return true;
   }
 
-  /* ── 1. Parser (recursive descent over gram.y row_pattern) ─── */
+  /* ── 1. Parser (recursive descent over gram.y row_pattern) ───
+     A variable is a ColId: an unquoted name is folded to lower case, a
+     double-quoted one keeps its case; reserved and type/function-name
+     keywords need quoting.  Names are truncated to NAMEDATALEN-1 bytes.
+     PERMUTE is not supported. */
+  const RPR_NON_COLID_KEYWORDS = new Set(("all analyse analyze and any array " +
+    "as asc asymmetric authorization binary both case cast check collate " +
+    "collation column concurrently constraint create cross current_catalog " +
+    "current_date current_role current_schema current_time current_timestamp " +
+    "current_user default deferrable desc distinct do else end except false " +
+    "fetch for foreign freeze from full grant group having ilike in initially " +
+    "inner intersect into is isnull join lateral leading left like limit " +
+    "localtime localtimestamp natural not notnull null offset on only or order " +
+    "outer overlaps placing primary references returning right select " +
+    "session_user similar some symmetric system_user table tablesample then to " +
+    "trailing true union unique user using variadic verbose when where window " +
+    "with").split(' '));
+  // truncate_identifier(): keep at most 63 UTF-8 bytes, whole characters only
+  function rprTruncateIdent(name) {
+    let out = '', bytes = 0;
+    for (const ch of name) {
+      const cp = ch.codePointAt(0);
+      bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+      if (bytes > 63) break;
+      out += ch;
+    }
+    return out;
+  }
   class RPRParseError extends Error {
     constructor(msg, pos) { super(msg + " (at " + pos + ")"); this.pos = pos; }
   }
@@ -3320,7 +3401,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
       }
       return prim;
     }
-    // primary -> ident | '(' alt ')'
+    // primary -> ident | "quoted ident" | '(' alt ')'
     parsePrimary() {
       this.skipWs();
       const c = this.peek();
@@ -3335,12 +3416,40 @@ Nav Mark Lookahead: <count> | runtime | retain all
         grp.children = [inner];
         return grp;
       }
-      if (c !== null && /[A-Za-z_]/.test(c)) {
+      if (c === '"') {
         const start = this.pos;
-        while (this.pos < this.s.length && /[A-Za-z0-9_]/.test(this.s[this.pos])) this.pos++;
-        const name = this.s.slice(start, this.pos);
+        let name = '';
+        this.pos++;
+        while (true) {
+          if (this.pos >= this.s.length)
+            throw new RPRParseError("unterminated quoted identifier", start);
+          if (this.s[this.pos] === '"') {
+            if (this.s[this.pos + 1] === '"') { name += '"'; this.pos += 2; continue; }
+            this.pos++;
+            break;
+          }
+          name += this.s[this.pos++];
+        }
+        if (name === '')
+          throw new RPRParseError("zero-length delimited identifier", start);
         const node = rprMakeNode('var');
-        node.varName = name;
+        node.varName = rprTruncateIdent(name);
+        return node;
+      }
+      if (c !== null && /[A-Za-z_\u0080-\uffff]/.test(c)) {
+        const start = this.pos;
+        while (this.pos < this.s.length &&
+               /[A-Za-z0-9_$\u0080-\uffff]/.test(this.s[this.pos])) this.pos++;
+        // downcase_identifier(): fold ASCII letters only
+        const name = this.s.slice(start, this.pos).replace(/[A-Z]/g,
+                       ch => ch.toLowerCase());
+        if (RPR_NON_COLID_KEYWORDS.has(name))
+          throw new RPRParseError("syntax error at or near \"" +
+                                  this.s.slice(start, this.pos) + "\"", start);
+        if (name === 'permute' && this.peek() === '(')
+          throw new RPRParseError("PERMUTE is not supported", start);
+        const node = rprMakeNode('var');
+        node.varName = rprTruncateIdent(name);
         return node;
       }
       throw new RPRParseError("expected variable or '('", this.pos);
@@ -3352,14 +3461,22 @@ Nav Mark Lookahead: <count> | runtime | retain all
       else if (c === '*') { node.min = 0; node.max = RPR_QUANTITY_INF; this.pos++; }
       else if (c === '?') { node.min = 0; node.max = 1; this.pos++; }
       else if (c === '{') {
+        const at = this.pos;
         this.pos++;
         this.skipWs();
         let n, m;
+        // gram.y: a lower bound may be 0 only before ',', any other bound >= 1
+        const checkBound = (v, lo) => {
+          if (v < lo || v >= RPR_QUANTITY_INF)
+            throw new RPRParseError("quantifier bound must be between " + lo +
+                                    " and " + (RPR_QUANTITY_INF - 1), at);
+        };
         if (this.peek() === ',') {
           // {,m}
           this.pos++;
           this.skipWs();
           m = this.parseInt();
+          checkBound(m, 1);
           n = 0;
           this.skipWs();
           this.consume('}');
@@ -3367,6 +3484,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
           n = this.parseInt();
           this.skipWs();
           if (this.peek() === ',') {
+            checkBound(n, 0);
             this.pos++;
             this.skipWs();
             if (this.peek() === '}') {
@@ -3374,18 +3492,18 @@ Nav Mark Lookahead: <count> | runtime | retain all
               this.pos++;
             } else {
               m = this.parseInt();
+              checkBound(m, 1);
               this.skipWs();
               this.consume('}');
             }
           } else {
+            checkBound(n, 1);
             m = n;
             this.consume('}');
           }
         }
-        if (n < 0 || m < 1 || (m !== RPR_QUANTITY_INF && n > m)) {
-          throw new RPRParseError("invalid quantifier {" + n + "," +
-            (m === RPR_QUANTITY_INF ? "INF" : m) + "}", this.pos);
-        }
+        if (m !== RPR_QUANTITY_INF && n > m)
+          throw new RPRParseError("quantifier minimum bound must not exceed maximum", at);
         node.min = n;
         node.max = m;
       }
@@ -3398,11 +3516,117 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
   }
 
-  /* ── 2. Optimizer (rpr.c) ───────────────────── */
-  function rprTryUnwrapSingleChild(p) {
-    if (p.children.length === 1) return p.children[0];
-    return p;
+  /* Parse-analysis checks (validateRPRPattern in parse_rpr.c), on the raw
+     tree: a GROUP adds a nesting level, SEQ and ALT do not. */
+  function rprValidate(node, depth, varNames) {
+    if (depth >= RPR_DEPTH_MAX) throw new Error("pattern nesting too deep");
+    switch (node.kind) {
+      case 'var':
+        if (!varNames.includes(node.varName)) {
+          if (varNames.length > RPR_VARID_MAX)
+            throw new Error("too many row pattern variables (maximum " +
+                            (RPR_VARID_MAX + 1) + ")");
+          varNames.push(node.varName);
+        }
+        break;
+      case 'seq':
+      case 'alt':
+        for (const c of node.children) rprValidate(c, depth, varNames);
+        break;
+      case 'group':
+        for (const c of node.children) rprValidate(c, depth + 1, varNames);
+        break;
+    }
   }
+
+  /* ── 2. Optimizer (rpr.c) ───────────────────── */
+  // Rows the node always consumes, or -1 if that varies.
+  function rprNodeRowCount(node) {
+    switch (node.kind) {
+      case 'var':
+        if (node.min !== node.max) return -1;
+        return node.min;
+      case 'alt': {
+        let len = -1;
+        for (const branch of node.children) {
+          const branchLen = rprNodeRowCount(branch);
+          if (branchLen < 0 || (len >= 0 && branchLen !== len)) return -1;
+          len = branchLen;
+        }
+        return len;
+      }
+      case 'seq':
+      case 'group': {
+        let len = rprBodyRowCount(node.children);
+        if (len < 0) return -1;
+        if (node.kind === 'seq') return len;
+        if (node.min !== node.max) return -1;
+        len *= node.min;
+        if (len >= RPR_QUANTITY_INF) return -1;
+        return len;
+      }
+    }
+    return -1;
+  }
+  function rprBodyRowCount(children) {
+    let total = 0;
+    for (const child of children) {
+      const len = rprNodeRowCount(child);
+      if (len < 0) return -1;
+      total += len;
+      if (total >= RPR_QUANTITY_INF) return -1;
+    }
+    return total;
+  }
+  function rprBodyHasUniformLength(children) {
+    return rprBodyRowCount(children) >= 0;
+  }
+  function rprChildrenMatchAt(children, start, content) {
+    if (start < 0 || start + content.length > children.length) return false;
+    for (let i = 0; i < content.length; i++) {
+      if (!rprPatternEqual(children[start + i], content[i])) return false;
+    }
+    return true;
+  }
+  // The elements a GROUP stands for, as they appear in a sequence.
+  function rprGroupContent(group) {
+    let content = group.children;
+    if (content.length === 1 && content[0].kind === 'seq')
+      content = content[0].children;
+    return content;
+  }
+  function rprNodeIsNullable(node) {
+    switch (node.kind) {
+      case 'var':   return node.min === 0;
+      case 'group': return node.min === 0 || rprBodyIsNullable(node.children);
+      case 'seq':   return rprBodyIsNullable(node.children);
+      case 'alt':   return node.children.some(rprNodeIsNullable);
+    }
+    return false;
+  }
+  function rprBodyIsNullable(children) {
+    return children.every(rprNodeIsNullable);
+  }
+  function rprTryAddIteration(group) {
+    if (group.min >= RPR_QUANTITY_INF - 1) return false;
+    if (group.max !== RPR_QUANTITY_INF && group.max >= RPR_QUANTITY_INF - 1) return false;
+    group.min += 1;
+    if (group.max !== RPR_QUANTITY_INF) group.max += 1;
+    return true;
+  }
+  // Sum two quantifier bounds; null when the result does not fit.
+  function rprAddBounds(a, b) {
+    if (a.max === RPR_QUANTITY_INF || b.max === RPR_QUANTITY_INF) {
+      var newmax = RPR_QUANTITY_INF;
+    } else {
+      newmax = a.max + b.max;
+      if (newmax >= RPR_QUANTITY_INF) return null;
+    }
+    const newmin = a.min + b.min;
+    if (newmin >= RPR_QUANTITY_INF) return null;
+    return { min: newmin, max: newmax };
+  }
+
   function rprFlattenSeqChildren(children) {
     const out = [];
     for (const child of children) {
@@ -3412,141 +3636,118 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
     return out;
   }
+  // A{m1,M1} A{m2,M2} -> A{m1+m2,M1+M2}; stops at a reluctant follower.
   function rprMergeConsecutiveVars(children) {
     const out = [];
-    let prev = null;
-    for (const child of children) {
-      if (child.kind === 'var' && !child.reluctant) {
-        if (prev !== null && prev.varName === child.varName &&
-            prev.min <= RPR_QUANTITY_INF - child.min &&
-            (prev.max <= RPR_QUANTITY_INF - child.max ||
-             prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF)) {
-          prev.min += child.min;
-          if (prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF) {
-            prev.max = RPR_QUANTITY_INF;
-          } else {
-            prev.max += child.max;
-          }
-        } else {
-          if (prev !== null) out.push(prev);
-          prev = child;
+    let readpos = 0;
+    while (readpos < children.length) {
+      const node = children[readpos];
+      let runlen = 1;
+      if (node.kind === 'var' && !node.reluctant) {
+        while (readpos + runlen < children.length) {
+          const other = children[readpos + runlen];
+          if (other.kind !== 'var' || other.reluctant) break;
+          if (node.varName !== other.varName) break;
+          const sum = rprAddBounds(node, other);
+          if (!sum) break;
+          node.min = sum.min;
+          node.max = sum.max;
+          runlen++;
         }
-      } else {
-        if (prev !== null) out.push(prev);
-        out.push(child);
-        prev = null;
       }
+      out.push(node);
+      readpos += runlen;
     }
-    if (prev !== null) out.push(prev);
     return out;
   }
+  // (A B)+ (A B)+ -> (A B){2,}, only for a body of fixed row count.
   function rprMergeConsecutiveGroups(children) {
     const out = [];
-    let prev = null;
-    for (const child of children) {
-      if (child.kind === 'group' && !child.reluctant) {
-        if (prev !== null && rprPatternChildrenEqual(prev.children, child.children) &&
-            prev.min <= RPR_QUANTITY_INF - child.min &&
-            (prev.max <= RPR_QUANTITY_INF - child.max ||
-             prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF)) {
-          prev.min += child.min;
-          if (prev.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF) {
-            prev.max = RPR_QUANTITY_INF;
-          } else {
-            prev.max += child.max;
-          }
-        } else {
-          if (prev !== null) out.push(prev);
-          prev = child;
+    let readpos = 0;
+    while (readpos < children.length) {
+      const node = children[readpos];
+      let runlen = 1;
+      if (node.kind === 'group' && !node.reluctant) {
+        while (readpos + runlen < children.length) {
+          const other = children[readpos + runlen];
+          if (other.kind !== 'group' || other.reluctant) break;
+          if (!rprPatternChildrenEqual(node.children, other.children)) break;
+          if (!rprBodyHasUniformLength(node.children)) break;
+          const sum = rprAddBounds(node, other);
+          if (!sum) break;
+          node.min = sum.min;
+          node.max = sum.max;
+          runlen++;
         }
-      } else {
-        if (prev !== null) out.push(prev);
-        out.push(child);
-        prev = null;
       }
+      out.push(node);
+      readpos += runlen;
     }
-    if (prev !== null) out.push(prev);
     return out;
   }
+  // (A | B) (A | B) (A | B) -> (A | B){3}
   function rprMergeConsecutiveAlts(children) {
     const out = [];
-    let prev = null;
-    let count = 0;
-    function flush() {
-      if (prev === null) return;
-      if (count > 1) {
-        const grp = rprMakeNode('group');
-        grp.min = count; grp.max = count;
-        grp.children = [prev];
-        out.push(grp);
-      } else {
-        out.push(prev);
-      }
-    }
-    for (const child of children) {
-      if (child.kind === 'alt' && !child.reluctant) {
-        if (prev !== null && rprPatternChildrenEqual(prev.children, child.children)) {
+    let readpos = 0;
+    while (readpos < children.length) {
+      let node = children[readpos];
+      let count = 1;
+      if (node.kind === 'alt') {
+        while (readpos + count < children.length &&
+               rprPatternEqual(node, children[readpos + count]))
           count++;
-        } else {
-          flush();
-          prev = child;
-          count = 1;
+        if (count > 1) {
+          const grp = rprMakeNode('group');
+          grp.min = count; grp.max = count;
+          grp.children = [node];
+          node = grp;
         }
-      } else {
-        flush();
-        out.push(child);
-        prev = null;
-        count = 0;
       }
+      out.push(node);
+      readpos += count;
     }
-    flush();
     return out;
   }
+  // Fold copies of a GROUP's content before (prefix pass) and after (suffix
+  // pass) it into its quantifier.  Prefix: not for a min-0 bounded group
+  // with nullable content.  Suffix: only for content of fixed row count.
   function rprMergeGroupPrefixSuffix(children) {
-    const result = [];
-    let i = 0;
-    while (i < children.length) {
-      const child = children[i];
+    children = children.slice();
+    let writepos = 0;
+    for (let readpos = 0; readpos < children.length; readpos++) {
+      const child = children[readpos];
       if (child.kind === 'group' && !child.reluctant) {
-        let groupContent = child.children;
-        if (groupContent.length === 1 && groupContent[0].kind === 'seq') {
-          groupContent = groupContent[0].children;
-        }
-        const k = groupContent.length;
-        // PREFIX
-        while (result.length >= k && k > 0) {
-          const prefix = result.slice(result.length - k);
-          if (rprPatternChildrenEqual(prefix, groupContent) &&
-              child.min < RPR_QUANTITY_INF - 1 &&
-              (child.max === RPR_QUANTITY_INF || child.max < RPR_QUANTITY_INF - 1)) {
-            child.min += 1;
-            if (child.max !== RPR_QUANTITY_INF) child.max += 1;
-            result.length -= k;
-          } else {
-            break;
-          }
-        }
-        // SUFFIX
-        while (i + k < children.length && k > 0) {
-          const suffix = children.slice(i + 1, i + 1 + k);
-          if (suffix.length === k &&
-              rprPatternChildrenEqual(suffix, groupContent) &&
-              child.min < RPR_QUANTITY_INF - 1 &&
-              (child.max === RPR_QUANTITY_INF || child.max < RPR_QUANTITY_INF - 1)) {
-            child.min += 1;
-            if (child.max !== RPR_QUANTITY_INF) child.max += 1;
-            i += k;
-          } else {
-            break;
-          }
-        }
-        result.push(child);
-      } else {
-        result.push(child);
+        const content = rprGroupContent(child);
+        const clen = content.length;
+        while ((child.min > 0 || child.max === RPR_QUANTITY_INF ||
+                !rprBodyIsNullable(content)) &&
+               rprChildrenMatchAt(children.slice(0, writepos), writepos - clen, content) &&
+               rprTryAddIteration(child))
+          writepos -= clen;
       }
-      i++;
+      children[writepos++] = child;
     }
-    return result;
+    children.length = writepos;
+
+    writepos = 0;
+    let readpos = 0;
+    const n = children.length;
+    while (readpos < n) {
+      const child = children[readpos];
+      let runlen = 1;
+      if (child.kind === 'group' && !child.reluctant) {
+        const content = rprGroupContent(child);
+        const clen = content.length;
+        while (rprBodyHasUniformLength(content) &&
+               rprChildrenMatchAt(children, readpos + runlen, content) &&
+               rprTryAddIteration(child))
+          runlen += clen;
+      }
+      children[writepos++] = child;
+      readpos += runlen;
+    }
+    children.length = writepos;
+    return children;
   }
   function rprOptimizeSeq(p) {
     p.children = rprFlattenSeqChildren(p.children);
@@ -3554,16 +3755,23 @@ Nav Mark Lookahead: <count> | runtime | retain all
     p.children = rprMergeConsecutiveGroups(p.children);
     p.children = rprMergeConsecutiveAlts(p.children);
     p.children = rprMergeGroupPrefixSuffix(p.children);
-    return rprTryUnwrapSingleChild(p);
+    p.children = rprMergeConsecutiveGroups(p.children);   // second look
+    if (p.children.length === 1) return p.children[0];
+    return p;
   }
-  function rprFlattenAltChildren(children) {
-    const out = [];
+  // Splice nested alternatives in place, looking through GROUP{1,1}.
+  function rprFlattenAltChildren(flattened, children) {
     for (const child of children) {
-      const opt = rprOptimizePattern(child);
-      if (opt.kind === 'alt') out.push(...opt.children);
-      else out.push(opt);
+      let inner = child;
+      while (inner.kind === 'group' && inner.min === 1 && inner.max === 1)
+        inner = inner.children[0];
+      if (inner.kind === 'alt') {
+        rprFlattenAltChildren(flattened, inner.children);
+        continue;
+      }
+      flattened.push(rprOptimizePattern(child));
     }
-    return out;
+    return flattened;
   }
   function rprRemoveDuplicateAlternatives(children) {
     const out = [];
@@ -3573,46 +3781,48 @@ Nav Mark Lookahead: <count> | runtime | retain all
     return out;
   }
   function rprOptimizeAlt(p) {
-    p.children = rprFlattenAltChildren(p.children);
+    p.children = rprFlattenAltChildren([], p.children);
     p.children = rprRemoveDuplicateAlternatives(p.children);
-    return rprTryUnwrapSingleChild(p);
-  }
-  function rprTryMultiplyQuantifiers(p) {
-    if (p.reluctant) return p;
-    if (p.children.length !== 1) return p;
-    const child = p.children[0];
-    if ((child.kind !== 'var' && child.kind !== 'group') || child.reluctant) return p;
-    // Case 1: both unbounded
-    if (child.max === RPR_QUANTITY_INF && p.max === RPR_QUANTITY_INF) {
-      const newMin = child.min * p.min;
-      if (newMin >= RPR_QUANTITY_INF) return p;
-      child.min = newMin;
-      child.max = RPR_QUANTITY_INF;
-      return child;
-    }
-    // Case 2/3: outer exact OR child {1,1}
-    if (child.max !== RPR_QUANTITY_INF &&
-        (p.min === p.max || (child.min === 1 && child.max === 1))) {
-      const newMin = p.min * child.min;
-      if (newMin >= RPR_QUANTITY_INF) return p;
-      let newMax;
-      if (p.max === RPR_QUANTITY_INF) {
-        newMax = RPR_QUANTITY_INF;
-      } else {
-        newMax = p.max * child.max;
-        if (newMax >= RPR_QUANTITY_INF) return p;
-      }
-      child.min = newMin;
-      child.max = newMax;
-      return child;
-    }
+    if (p.children.length === 1) return p.children[0];
     return p;
   }
+  // (child{p,q}){m,n} -> child{p*m,q*n} when the counts stay contiguous and
+  // the preferred match does not change.
+  function rprTryMultiplyQuantifiers(p) {
+    if (p.reluctant) return p;
+    const child = p.children[0];
+    if ((child.kind !== 'var' && child.kind !== 'group') || child.reluctant) return p;
+    if (child.min !== child.max && child.kind === 'group' &&
+        !rprBodyHasUniformLength(child.children))
+      return p;
+    let safe;
+    if (p.min === p.max || child.min === 0) {
+      safe = true;
+    } else {
+      const touch = (child.max === RPR_QUANTITY_INF) ||
+        (child.min <= Math.max(p.min, 1) * (child.max - child.min) + 1);
+      const zeroOk = (p.min >= 1 || child.min <= 1);
+      const orderOk = (child.min <= 1 || child.max === RPR_QUANTITY_INF);
+      safe = touch && zeroOk && orderOk;
+    }
+    if (!safe) return p;
+    const newMin = p.min * child.min;
+    if (newMin >= RPR_QUANTITY_INF) return p;
+    let newMax;
+    if (p.max === RPR_QUANTITY_INF || child.max === RPR_QUANTITY_INF) {
+      newMax = RPR_QUANTITY_INF;
+    } else {
+      newMax = p.max * child.max;
+      if (newMax >= RPR_QUANTITY_INF) return p;
+    }
+    child.min = newMin;
+    child.max = newMax;
+    return child;
+  }
   function rprTryUnwrapGroup(p) {
-    if (p.children.length !== 1) return p;
     const child = p.children[0];
     if (p.min === 1 && p.max === 1) return child;
-    if (child.kind === 'var' && child.min === 1 && child.max === 1 && !child.reluctant) {
+    if (child.kind === 'var' && child.min === 1 && child.max === 1) {
       child.min = p.min;
       child.max = p.max;
       child.reluctant = p.reluctant;
@@ -3627,13 +3837,16 @@ Nav Mark Lookahead: <count> | runtime | retain all
     return rprTryUnwrapGroup(p);
   }
   function rprOptimizePattern(p) {
+    // A fixed count leaves reluctance nothing to decide.
+    if (p.min === p.max) p.reluctant = false;
+    let result = p;
     switch (p.kind) {
-      case 'var':   return p;
-      case 'seq':   return rprOptimizeSeq(p);
-      case 'alt':   return rprOptimizeAlt(p);
-      case 'group': return rprOptimizeGroup(p);
+      case 'seq':   result = rprOptimizeSeq(p); break;
+      case 'alt':   result = rprOptimizeAlt(p); break;
+      case 'group': result = rprOptimizeGroup(p); break;
     }
-    return p;
+    if (result.min === result.max) result.reluctant = false;
+    return result;
   }
 
   /* ── 3. Compiler: scan / allocate / fill / finalize ─────── */
@@ -3647,27 +3860,23 @@ Nav Mark Lookahead: <count> | runtime | retain all
     switch (node.kind) {
       case 'var':
         count.v++;
-        if (!varNames.includes(node.varName)) {
-          if (varNames.length >= RPR_VARID_MAX) throw new Error("too many pattern variables");
-          varNames.push(node.varName);
-        }
+        if (!varNames.includes(node.varName)) varNames.push(node.varName);
         break;
       case 'seq':
-        for (const c of node.children) {
+        for (const c of node.children)
           rprScanRecursive(c, varNames, count, depth, maxDepth);
-        }
         break;
       case 'group':
         if (node.min !== 1 || node.max !== 1) count.v++;
-        for (const c of node.children) {
+        for (const c of node.children)
           rprScanRecursive(c, varNames, count, depth + 1, maxDepth);
-        }
         if (node.min !== 1 || node.max !== 1) count.v++;
         break;
       case 'alt':
-        count.v++;
+        count.v++;                              // ALT
         for (const c of node.children) {
-          rprScanRecursive(c, varNames, count, depth + 1, maxDepth);
+          count.v++;                            // its SEP
+          rprScanRecursive(c, varNames, count, depth, maxDepth);
         }
         break;
     }
@@ -3686,6 +3895,8 @@ Nav Mark Lookahead: <count> | runtime | retain all
     if (idx < 0) throw new Error("variable not found: " + name);
     return idx;
   }
+  // Each fill returns the construct's empty-match flags (EMPTY_LOOP when
+  // nullable, EMPTY_PREFERRED when its preferred derivation is empty).
   function rprFillVar(node, pat, idxRef, depth) {
     const e = pat.elements[idxRef.v];
     e.varId = rprGetVarId(pat, node.varName);
@@ -3696,13 +3907,20 @@ Nav Mark Lookahead: <count> | runtime | retain all
     e.jump = RPR_ELEMIDX_INVALID;
     if (node.reluctant) e.flags |= RPR_ELEM_RELUCTANT;
     idxRef.v++;
-    return node.min === 0;
+    let flags = 0;
+    if (node.min === 0) {
+      flags |= RPR_ELEM_EMPTY_LOOP;
+      if (node.reluctant) flags |= RPR_ELEM_EMPTY_PREFERRED;
+    }
+    return flags;
   }
+  // BEGIN.jump -> own END; END.jump -> first child; END carries the body's
+  // empty-match bits.
   function rprFillGroup(node, pat, idxRef, depth) {
     const hasMarker = (node.min !== 1 || node.max !== 1);
     let beginIdx = -1;
     let groupStartIdx = idxRef.v;
-    let bodyNullable = true;
+    let bodyFlags = RPR_ELEM_EMPTY_LOOP | RPR_ELEM_EMPTY_PREFERRED;
     if (hasMarker) {
       const e = pat.elements[idxRef.v];
       beginIdx = idxRef.v;
@@ -3710,17 +3928,13 @@ Nav Mark Lookahead: <count> | runtime | retain all
       e.depth = depth;
       e.min = node.min;
       e.max = node.max;
-      e.next = RPR_ELEMIDX_INVALID;
-      e.jump = RPR_ELEMIDX_INVALID;
       if (node.reluctant) e.flags |= RPR_ELEM_RELUCTANT;
       idxRef.v++;
       groupStartIdx = idxRef.v;
     }
-    for (const c of node.children) {
-      if (!rprFill(c, pat, idxRef, depth + 1)) bodyNullable = false;
-    }
+    for (const c of node.children)
+      bodyFlags &= rprFill(c, pat, idxRef, depth + 1);
     if (hasMarker) {
-      const beginElem = pat.elements[beginIdx];
       const endElem = pat.elements[idxRef.v];
       endElem.varId = RPR_VARID_END;
       endElem.depth = depth;
@@ -3729,48 +3943,71 @@ Nav Mark Lookahead: <count> | runtime | retain all
       endElem.next = RPR_ELEMIDX_INVALID;
       endElem.jump = groupStartIdx;
       if (node.reluctant) endElem.flags |= RPR_ELEM_RELUCTANT;
-      if (bodyNullable) endElem.flags |= RPR_ELEM_EMPTY_LOOP;
+      endElem.flags |= bodyFlags;
+      pat.elements[beginIdx].jump = idxRef.v;
       idxRef.v++;
-      beginElem.jump = idxRef.v;
     }
-    return node.min === 0 || bodyNullable;
+    let result = bodyFlags;
+    if (node.min === 0) {
+      result |= RPR_ELEM_EMPTY_LOOP;
+      if (node.reluctant) result |= RPR_ELEM_EMPTY_PREFERRED;
+    }
+    return result;
   }
+  // ALT at the ALT's own depth; every branch ends with a SEP.
+  //   ALT.next -> first branch, ALT.jump -> first SEP,
+  //   SEP.next -> next branch (post-ALT on the last), SEP.jump -> next SEP.
   function rprFillAlt(node, pat, idxRef, depth) {
-    const altElem = pat.elements[idxRef.v];
+    const altIdx = idxRef.v;
+    const altElem = pat.elements[altIdx];
     altElem.varId = RPR_VARID_ALT;
     altElem.depth = depth;
     altElem.min = 1;
     altElem.max = 1;
-    altElem.next = RPR_ELEMIDX_INVALID;
-    altElem.jump = RPR_ELEMIDX_INVALID;
     idxRef.v++;
+    altElem.next = idxRef.v;
     const branchStarts = [];
     const branchEnds = [];
-    let anyNullable = false;
+    let altFlags = 0;
+    let firstFlags = null;
     for (const branch of node.children) {
       branchStarts.push(idxRef.v);
-      if (rprFill(branch, pat, idxRef, depth + 1)) anyNullable = true;
+      const bf = rprFill(branch, pat, idxRef, depth);
+      altFlags |= (bf & RPR_ELEM_EMPTY_LOOP);
+      if (firstFlags === null) firstFlags = bf;
       branchEnds.push(idxRef.v - 1);
-    }
-    for (let i = 0; i < branchStarts.length - 1; i++) {
-      pat.elements[branchStarts[i]].jump = branchStarts[i + 1];
+      const sep = pat.elements[idxRef.v];
+      sep.varId = RPR_VARID_SEP;
+      sep.depth = depth;
+      sep.min = 1;
+      sep.max = 1;
+      sep.next = RPR_ELEMIDX_INVALID;
+      sep.jump = RPR_ELEMIDX_INVALID;
+      idxRef.v++;
     }
     const afterAltIdx = idxRef.v;
+    altElem.jump = branchEnds[0] + 1;
     for (let bi = 0; bi < branchEnds.length; bi++) {
       const endPos = branchEnds[bi];
       const branchStart = branchStarts[bi];
+      const sepIdx = endPos + 1;
+      if (bi + 1 < branchEnds.length) {
+        pat.elements[sepIdx].jump = branchEnds[bi + 1] + 1;
+        pat.elements[sepIdx].next = branchStarts[bi + 1];
+      } else {
+        pat.elements[sepIdx].jump = RPR_ELEMIDX_INVALID;
+        pat.elements[sepIdx].next = afterAltIdx;
+      }
       if (pat.elements[endPos].next !== RPR_ELEMIDX_INVALID) {
         const oldTarget = pat.elements[endPos].next;
         for (let j = branchStart; j <= endPos; j++) {
-          if (pat.elements[j].next === oldTarget) {
-            pat.elements[j].next = afterAltIdx;
-          }
+          if (pat.elements[j].next === oldTarget) pat.elements[j].next = afterAltIdx;
         }
       } else {
         pat.elements[endPos].next = afterAltIdx;
       }
     }
-    return anyNullable;
+    return altFlags | (firstFlags & RPR_ELEM_EMPTY_PREFERRED);
   }
   function rprFill(node, pat, idxRef, depth) {
     switch (node.kind) {
@@ -3778,17 +4015,16 @@ Nav Mark Lookahead: <count> | runtime | retain all
       case 'group': return rprFillGroup(node, pat, idxRef, depth);
       case 'alt':   return rprFillAlt(node, pat, idxRef, depth);
       case 'seq': {
-        let allNullable = true;
-        for (const c of node.children) {
-          if (!rprFill(c, pat, idxRef, depth)) allNullable = false;
-        }
-        return allNullable;
+        let flags = RPR_ELEM_EMPTY_LOOP | RPR_ELEM_EMPTY_PREFERRED;
+        for (const c of node.children) flags &= rprFill(c, pat, idxRef, depth);
+        return flags;
       }
     }
-    return false;
+    return 0;
   }
   function rprFinalize(pat) {
     const finIdx = pat.numElements - 1;
+    pat.isAbsorbable = false;
     for (let i = 0; i < finIdx; i++) {
       const e = pat.elements[i];
       if (e.next === RPR_ELEMIDX_INVALID) {
@@ -3805,83 +4041,68 @@ Nav Mark Lookahead: <count> | runtime | retain all
     finElem.jump = RPR_ELEMIDX_INVALID;
   }
 
-  /* ── 4. Absorbability ───────────────────── */
+  /* ── 4. Absorbability (computeAbsorbability in rpr.c) ───── */
   function rprElemIsVar(e)       { return e.varId <= RPR_VARID_MAX; }
   function rprElemIsBegin(e)     { return e.varId === RPR_VARID_BEGIN; }
   function rprElemIsEnd(e)       { return e.varId === RPR_VARID_END; }
   function rprElemIsAlt(e)       { return e.varId === RPR_VARID_ALT; }
+  function rprElemIsSep(e)       { return e.varId === RPR_VARID_SEP; }
   function rprElemIsFin(e)       { return e.varId === RPR_VARID_FIN; }
   function rprElemIsReluctant(e) { return (e.flags & RPR_ELEM_RELUCTANT) !== 0; }
   function rprElemCanSkip(e)     { return e.min === 0; }
+  function rprElemIsUnbounded(e) { return e.max === RPR_QUANTITY_INF; }
+  function rprElemCanLoop(e, count) { return rprElemIsUnbounded(e) || count < e.max; }
+  function rprElemCanExit(e, count) { return count >= e.min; }
   function rprElemIsAbsorbableBranch(e) { return (e.flags & RPR_ELEM_ABSORBABLE_BRANCH) !== 0; }
+  function rprElemIsAbsorbable(e) { return (e.flags & RPR_ELEM_ABSORBABLE) !== 0; }
   function rprElemCanEmptyLoop(e) { return (e.flags & RPR_ELEM_EMPTY_LOOP) !== 0; }
+  function rprElemIsEmptyPreferred(e) { return (e.flags & RPR_ELEM_EMPTY_PREFERRED) !== 0; }
 
-  function rprIsFixedLengthChildren(pat, idx, scopeDepth) {
-    let e = pat.elements[idx];
-    while (e.depth === scopeDepth) {
-      if (rprElemIsVar(e)) {
-        if (e.min !== e.max) return false;
-      } else if (rprElemIsBegin(e)) {
-        const childIdx = e.next;
-        if (!rprIsFixedLengthChildren(pat, childIdx, scopeDepth + 1)) return false;
-        // Walk to END at scopeDepth
-        let walker = pat.elements[e.next];
-        while (walker.depth > scopeDepth) walker = pat.elements[walker.next];
-        if (walker.min !== walker.max) return false;
-        e = walker; // continue from END
-      } else {
-        return false; // ALT inside group: not supported
-      }
-      if (e.next === RPR_ELEMIDX_INVALID) break;
-      e = pat.elements[e.next];
+  // Every element between BEGIN and its END is fixed-length and not an ALT.
+  function rprIsFixedLengthChildren(pat, beginIdx) {
+    const endIdx = pat.elements[beginIdx].jump;
+    for (let i = beginIdx + 1; i < endIdx; i++) {
+      const e = pat.elements[i];
+      if (rprElemIsAlt(e)) return false;
+      if (e.min !== e.max) return false;
     }
     return true;
   }
   function rprIsUnboundedStart(pat, idx) {
     const elem = pat.elements[idx];
-    const startDepth = elem.depth;
+    if (!rprElemIsUnbounded(elem) || rprElemIsReluctant(elem)) return false;
     // Case 1: simple unbounded VAR
-    if (rprElemIsVar(elem) && elem.max === RPR_QUANTITY_INF && !rprElemIsReluctant(elem)) {
+    if (rprElemIsVar(elem)) {
       elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH | RPR_ELEM_ABSORBABLE;
       return true;
     }
-    // Case 2: unbounded GROUP with fixed-length children
-    if (!rprIsFixedLengthChildren(pat, idx, startDepth)) return false;
-    let e = pat.elements[idx];
-    while (e.depth >= startDepth) {
-      if (e.next === RPR_ELEMIDX_INVALID) return false;
-      e = pat.elements[e.next];
-    }
-    if (e.depth === startDepth - 1 && rprElemIsEnd(e) &&
-        e.max === RPR_QUANTITY_INF && !rprElemIsReluctant(e)) {
-      // Set ABSORBABLE_BRANCH on all children, ABSORBABLE on END only
-      let walker = elem;
-      while (!(rprElemIsEnd(walker) && walker.depth < startDepth)) {
-        walker.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
-        if (walker.next === RPR_ELEMIDX_INVALID) break;
-        if (rprElemIsEnd(walker) && walker.depth === startDepth - 1) break;
-        walker = pat.elements[walker.next];
-      }
-      walker.flags |= RPR_ELEM_ABSORBABLE_BRANCH | RPR_ELEM_ABSORBABLE;
-      return true;
-    }
-    return false;
+    // Case 2: unbounded GROUP (elem is its BEGIN) with fixed-length children
+    if (!rprIsFixedLengthChildren(pat, idx)) return false;
+    const endIdx = elem.jump;
+    for (let i = idx + 1; i < endIdx; i++)
+      pat.elements[i].flags |= RPR_ELEM_ABSORBABLE_BRANCH;
+    pat.elements[endIdx].flags |= RPR_ELEM_ABSORBABLE_BRANCH | RPR_ELEM_ABSORBABLE;
+    return true;
   }
-  function rprComputeAbsorbabilityRecursive(pat, startIdx, has) {
-    const elem = pat.elements[startIdx];
+  function rprComputeAbsorbabilityRecursive(pat, idx, has) {
+    const elem = pat.elements[idx];
     if (rprElemIsAlt(elem)) {
-      let branchIdx = elem.next;
-      while (branchIdx !== RPR_ELEMIDX_INVALID && branchIdx < pat.numElements) {
+      // each branch via the SEP chain
+      let branch = elem.next;
+      let sepIdx = elem.jump;
+      while (sepIdx !== RPR_ELEMIDX_INVALID) {
         const branchAbs = { v: false };
-        const branchFirst = pat.elements[branchIdx];
-        if (branchFirst.depth <= elem.depth) break;
-        rprComputeAbsorbabilityRecursive(pat, branchIdx, branchAbs);
+        rprComputeAbsorbabilityRecursive(pat, branch, branchAbs);
         if (branchAbs.v) has.v = true;
-        branchIdx = branchFirst.jump;
+        const sepElem = pat.elements[sepIdx];
+        branch = sepElem.next;
+        sepIdx = sepElem.jump;
       }
       if (has.v) elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
     } else if (rprElemIsBegin(elem)) {
-      if (rprIsUnboundedStart(pat, elem.next)) {
+      // a reluctant group is never an absorbable region
+      if (rprElemIsReluctant(elem)) return;
+      if (rprIsUnboundedStart(pat, idx)) {
         has.v = true;
         elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
       } else {
@@ -3889,8 +4110,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
         if (has.v) elem.flags |= RPR_ELEM_ABSORBABLE_BRANCH;
       }
     } else {
-      // VAR
-      if (rprIsUnboundedStart(pat, startIdx)) has.v = true;
+      if (rprIsUnboundedStart(pat, idx)) has.v = true;
     }
   }
   function rprComputeAbsorbability(pat) {
@@ -3899,9 +4119,13 @@ Nav Mark Lookahead: <count> | runtime | retain all
     pat.isAbsorbable = has.v;
   }
 
-  /* ── 5. Driver: text → compiled pattern ────── */
-  function simBuildPattern(text) {
+  /* ── 5. Driver: text → compiled pattern ──────
+     absorb=false compiles as for SKIP TO NEXT ROW: buildRPRPattern only
+     runs the absorbability analysis under SKIP PAST LAST ROW (with an
+     unbounded frame end). */
+  function simBuildPattern(text, absorb) {
     const ast = new RPRParser(text).parse();
+    rprValidate(ast, 0, []);
     const optimized = rprOptimizePattern(rprCloneNode(ast));
     const scan = rprScan(optimized);
     const pat = {
@@ -3916,7 +4140,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     const idxRef = { v: 0 };
     rprFill(optimized, pat, idxRef, 0);
     rprFinalize(pat);
-    rprComputeAbsorbability(pat);
+    if (absorb !== false) rprComputeAbsorbability(pat);
     return { ast, optimized, pat };
   }
 
@@ -3932,39 +4156,68 @@ Nav Mark Lookahead: <count> | runtime | retain all
   let simPat = null;
   let simVars = [];
   let simRowNum = 0;            // rows already applied (1-based for next)
-  let simContexts = [];         // ordered list of all contexts ever created
+  let simContexts = [];         // contexts shown (dead/absorbed dropped next row)
+  let simCtxByRow = [];         // every context ever created, by start row
   let simCtxIdSeq = 0;
   let simRowHistory = [];       // per-row fired vars (for header display)
+  let simSkipPastLast = true;   // AFTER MATCH SKIP PAST LAST ROW
+  let nfaVisitedEnds = new Set();   // cycle guard, cleared per old state
 
   // ---------------------------------------------------------------------
-  // NFA execution engine — ported from src/backend/executor/execRPR.c.
-  // Simplifications: absorption phase skipped, lex-order FIN early-prune
-  // simplified. Core Match/Advance with cycle detection and dedup follow
-  // PG semantics so the displayed contexts/states match what PG produces.
+  // NFA execution engine — ported from src/backend/executor/execRPR.c:
+  // match (nfa_match), absorb (nfa_update_absorption_flags,
+  // nfa_absorb_contexts), advance (nfa_advance and its per-element
+  // handlers) and SKIP PAST LAST ROW pruning.  A state also records its
+  // classifier (the variable each consumed row matched) for display.
   // ---------------------------------------------------------------------
 
   function nfaMakeCounts() {
-    return new Array(simPat.maxDepth + 1).fill(0);
+    return new Array(simPat.maxDepth).fill(0);
   }
-  function nfaCloneState(s) {
+  // nfa_state_clone: isAbsorbable = source && target in absorbable region
+  function nfaStateClone(s, elemIdx) {
     return {
-      elemIdx: s.elemIdx,
+      elemIdx: elemIdx,
       counts: s.counts.slice(),
-      isAbsorbable: s.isAbsorbable,
+      isAbsorbable: s.isAbsorbable &&
+        rprElemIsAbsorbableBranch(simPat.elements[elemIdx]),
       classifier: s.classifier.slice()
     };
   }
-  function nfaCountsEq(a, b) {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  // nfa_state_exit_to: clear the exited depth, move to target, count an
+  // arrival at an END as one iteration.
+  function nfaStateExitTo(state, depth, targetIdx) {
+    state.counts[depth] = 0;
+    state.elemIdx = targetIdx;
+    const target = simPat.elements[targetIdx];
+    state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(target);
+    if (rprElemIsEnd(target) && state.counts[target.depth] < RPR_COUNT_INF)
+      state.counts[target.depth]++;
+    return target;
+  }
+  // nfa_states_equal: same element, same counts[0..depth]
+  function nfaStatesEqual(a, b) {
+    if (a.elemIdx !== b.elemIdx) return false;
+    const n = simPat.elements[a.elemIdx].depth + 1;
+    for (let i = 0; i < n; i++) if (a.counts[i] !== b.counts[i]) return false;
     return true;
   }
+  function nfaAppendStateUnique(ctx, state) {
+    for (const s of ctx.states) if (nfaStatesEqual(s, state)) return;
+    ctx.states.push(state);
+  }
+  // FIN reached: the first arrival in one advance is the preferred one;
+  // matchUpdated makes every less-preferred path stop.
+  function nfaAddMatchedState(ctx, state, currentPos) {
+    ctx.matchedState = state;
+    ctx.endRow = currentPos;
+    ctx.matchUpdated = true;
+  }
   function nfaCreateContext(startRow) {
-    const elem0 = simPat.elements[0];
     const init = {
       elemIdx: 0,
       counts: nfaMakeCounts(),
-      isAbsorbable: rprElemIsAbsorbableBranch(elem0),
+      isAbsorbable: simPat.isAbsorbable,
       classifier: []
     };
     const ctx = {
@@ -3974,8 +4227,9 @@ Nav Mark Lookahead: <count> | runtime | retain all
       endRow: -1,
       states: [init],
       matchedState: null,
-      hasAbsorbable: rprElemIsAbsorbableBranch(elem0),
-      allAbsorbable: false
+      matchUpdated: false,
+      hasAbsorbable: simPat.isAbsorbable,
+      allAbsorbable: simPat.isAbsorbable
     };
     nfaAdvance(ctx, startRow - 1);
     nfaUpdateStatus(ctx);
@@ -3983,8 +4237,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
   }
   function nfaUpdateStatus(ctx) {
     if (ctx.states.length === 0) {
-      // No more alive states: finalize.
-      // matchedState = greedy winner; none = dead.
+      // No more alive states: the last recorded match stands, or none.
       ctx.status = ctx.matchedState ? 'accepted' : 'dead';
     } else {
       // Still alive — may have a pending candidate match (greedy extending).
@@ -3992,40 +4245,37 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
   }
 
-  // ---- Match phase ----------------------------------------------------
+  // ---- Match phase (nfa_match) ----------------------------------------
+  // fired === null forces every VAR to mismatch (partition end).
   function nfaMatch(ctx, fired) {
+    const els = simPat.elements;
     const out = [];
     for (const state of ctx.states) {
-      const elem = simPat.elements[state.elemIdx];
-      if (!rprElemIsVar(elem)) { out.push(state); continue; }
+      const elem = els[state.elemIdx];
       const name = simPat.varNames[elem.varId];
-      if (fired.indexOf(name) === -1) continue; // state dies
-      // Increment count, append to classifier
+      if (fired === null || fired.indexOf(name) === -1) continue; // state dies
       const depth = elem.depth;
       let count = state.counts[depth];
-      if (count < RPR_QUANTITY_INF) count++;
+      if (count < RPR_COUNT_INF) count++;
       state.counts[depth] = count;
       state.classifier.push(name);
-      // END-chain inline advance (mirrors nfa_match in execRPR.c)
-      if (rprElemIsAbsorbableBranch(elem) &&
-          (elem.flags & RPR_ELEM_ABSORBABLE) === 0 &&
-          count >= elem.max &&
-          rprElemIsEnd(simPat.elements[elem.next])) {
-        let endElem = simPat.elements[elem.next];
+      // VAR at max with END next: walk the END chain to the comparison point
+      if (rprElemIsAbsorbableBranch(elem) && !rprElemIsAbsorbable(elem) &&
+          count >= elem.max && rprElemIsEnd(els[elem.next])) {
+        let endElem = els[elem.next];
         let endDepth = endElem.depth;
         let endCount = state.counts[endDepth];
-        if (endCount < RPR_QUANTITY_INF) endCount++;
+        if (endCount < RPR_COUNT_INF) endCount++;
         state.elemIdx = elem.next;
         state.counts[endDepth] = endCount;
-        while (rprElemIsAbsorbableBranch(endElem) &&
-               (endElem.flags & RPR_ELEM_ABSORBABLE) === 0 &&
-               endCount >= endElem.max &&
-               rprElemIsEnd(simPat.elements[endElem.next])) {
-          const outerEnd = simPat.elements[endElem.next];
+        state.counts[depth] = 0;
+        while (rprElemIsAbsorbableBranch(endElem) && !rprElemIsAbsorbable(endElem) &&
+               endCount >= endElem.max && rprElemIsEnd(els[endElem.next])) {
+          const outerEnd = els[endElem.next];
           const outerDepth = outerEnd.depth;
           let outerCount = state.counts[outerDepth];
           state.counts[endDepth] = 0;
-          if (outerCount < RPR_QUANTITY_INF) outerCount++;
+          if (outerCount < RPR_COUNT_INF) outerCount++;
           state.elemIdx = endElem.next;
           state.counts[outerDepth] = outerCount;
           endElem = outerEnd; endDepth = outerDepth; endCount = outerCount;
@@ -4040,186 +4290,164 @@ Nav Mark Lookahead: <count> | runtime | retain all
   function nfaAdvance(ctx, currentPos) {
     const oldStates = ctx.states;
     ctx.states = [];
-    for (const state of oldStates) {
-      const visited = new Set();
-      const beforeMatch = ctx.matchedState;
-      nfaAdvanceState(ctx, state, currentPos, visited);
-      // Greedy lex-order: once FIN is newly reached from this state's DFS,
-      // remaining old states have worse lexical order — prune them.
-      // Mirrors nfa_advance() early-termination in execRPR.c.
-      if (ctx.matchedState !== beforeMatch) break;
+    ctx.matchUpdated = false;
+    for (let i = 0; i < oldStates.length; i++) {
+      nfaVisitedEnds.clear();
+      nfaAdvanceState(ctx, oldStates[i], currentPos);
+      // A FIN reached here outranks every remaining old state.
+      if (ctx.matchUpdated) break;
     }
   }
-  function nfaAdvanceState(ctx, state, currentPos, visited) {
-    if (state.elemIdx < 0 || state.elemIdx >= simPat.elements.length) return;
-    const elem = simPat.elements[state.elemIdx];
-    if (!rprElemIsVar(elem)) {
-      if (visited.has(state.elemIdx)) return; // epsilon cycle
-      visited.add(state.elemIdx);
-    }
-    if (rprElemIsFin(elem))      { ctx.matchedState = state; ctx.endRow = currentPos; }
-    else if (rprElemIsAlt(elem)) { nfaAdvanceAlt(ctx, state, elem, currentPos, visited); }
-    else if (rprElemIsBegin(elem)) { nfaAdvanceBegin(ctx, state, elem, currentPos, visited); }
-    else if (rprElemIsEnd(elem)) { nfaAdvanceEnd(ctx, state, elem, currentPos, visited); }
-    else                          { nfaAdvanceVar(ctx, state, elem, currentPos, visited); }
-  }
-  function nfaRouteToElem(ctx, state, currentPos, visited) {
-    const next = simPat.elements[state.elemIdx];
-    if (rprElemIsVar(next)) {
-      let skipState = null;
-      if (rprElemCanSkip(next)) {
-        skipState = nfaCloneState(state);
-        skipState.elemIdx = next.next;
+  function nfaAdvanceState(ctx, state, currentPos) {
+    // Cycle guard: only a nullable END is marked, so a hit is an empty
+    // iteration.  At or above min leave the group; below min fall through.
+    if (nfaVisitedEnds.has(state.elemIdx)) {
+      const hit = simPat.elements[state.elemIdx];
+      if (rprElemCanExit(hit, state.counts[hit.depth])) {
+        const nextElem = nfaStateExitTo(state, hit.depth, hit.next);
+        nfaRouteToElem(ctx, state, nextElem, currentPos);
+        return;
       }
-      nfaAddStateUnique(ctx, state, visited);
-      if (skipState) nfaAdvanceState(ctx, skipState, currentPos, visited);
+    }
+    const elem = simPat.elements[state.elemIdx];
+    if (rprElemCanEmptyLoop(elem)) nfaVisitedEnds.add(state.elemIdx);
+    if (rprElemIsFin(elem))        nfaAddMatchedState(ctx, state, currentPos);
+    else if (rprElemIsAlt(elem))   nfaAdvanceAlt(ctx, state, elem, currentPos);
+    else if (rprElemIsBegin(elem)) nfaAdvanceBegin(ctx, state, elem, currentPos);
+    else if (rprElemIsEnd(elem))   nfaAdvanceEnd(ctx, state, elem, currentPos);
+    else                           nfaAdvanceVar(ctx, state, elem, currentPos);
+  }
+  // nfa_route_to_elem: park on a VAR (with its skip path if optional),
+  // otherwise keep expanding.  A reluctant optional VAR tries the skip first.
+  function nfaRouteToElem(ctx, state, target, currentPos) {
+    if (rprElemIsVar(target)) {
+      let skipState = null;
+      if (rprElemCanSkip(target)) {
+        skipState = nfaStateClone(state, target.next);
+        nfaStateExitTo(skipState, target.depth, target.next);
+      }
+      if (skipState && rprElemIsReluctant(target)) {
+        nfaAdvanceState(ctx, skipState, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaAppendStateUnique(ctx, state);
+      } else {
+        nfaAppendStateUnique(ctx, state);
+        if (skipState) nfaAdvanceState(ctx, skipState, currentPos);
+      }
     } else {
-      nfaAdvanceState(ctx, state, currentPos, visited);
+      nfaAdvanceState(ctx, state, currentPos);
     }
   }
-  function nfaAddStateUnique(ctx, state, visited) {
-    if (visited.has(state.elemIdx)) return;
-    visited.add(state.elemIdx);
-    // Monotonic: once out of absorbable region, stays out.
-    state.isAbsorbable = state.isAbsorbable &&
-      rprElemIsAbsorbableBranch(simPat.elements[state.elemIdx]);
-    for (const s of ctx.states) {
-      if (s.elemIdx === state.elemIdx && nfaCountsEq(s.counts, state.counts)) return;
-    }
-    ctx.states.push(state);
-  }
-  function nfaAdvanceAlt(ctx, state, elem, currentPos, visited) {
-    let altIdx = elem.next;
-    while (altIdx >= 0 && altIdx < simPat.elements.length) {
-      const altElem = simPat.elements[altIdx];
-      if (altElem.depth <= elem.depth) break;
-      const branch = nfaCloneState(state);
-      branch.elemIdx = altIdx;
-      nfaAdvanceState(ctx, branch, currentPos, visited);
-      altIdx = altElem.jump;
+  // Branches in order through the SEP chain; stop once one has matched.
+  function nfaAdvanceAlt(ctx, state, elem, currentPos) {
+    let branchStart = elem.next;
+    let sepIdx = elem.jump;
+    while (sepIdx !== RPR_ELEMIDX_INVALID) {
+      nfaAdvanceState(ctx, nfaStateClone(state, branchStart), currentPos);
+      if (ctx.matchUpdated) break;
+      const sepElem = simPat.elements[sepIdx];
+      branchStart = sepElem.next;
+      sepIdx = sepElem.jump;
     }
   }
-  function nfaAdvanceBegin(ctx, state, elem, currentPos, visited) {
-    state.counts[elem.depth] = 0;
+  // nfa_mark_group_entered: an END reached in the DFS after entering
+  // through BEGIN is an empty iteration, so mark a nullable END now.
+  function nfaMarkGroupEntered(begin) {
+    if (rprElemCanEmptyLoop(simPat.elements[begin.jump]))
+      nfaVisitedEnds.add(begin.jump);
+  }
+  function nfaAdvanceBegin(ctx, state, elem, currentPos) {
+    const els = simPat.elements;
+    const skipIdx = els[elem.jump].next;   // leave through END.next
     let skipState = null;
-    if (elem.min === 0) {
-      skipState = nfaCloneState(state);
-      skipState.elemIdx = elem.jump;
+    if (rprElemCanSkip(elem)) {
+      skipState = nfaStateClone(state, skipIdx);
+      nfaStateExitTo(skipState, elem.depth, skipIdx);
     }
     if (skipState && rprElemIsReluctant(elem)) {
-      const beforeMatch = ctx.matchedState;
-      nfaAdvanceState(ctx, skipState, currentPos, visited);
-      // If skip path found FIN, don't enter group (shorter match wins for reluctant)
-      if (ctx.matchedState !== beforeMatch) return;
+      nfaRouteToElem(ctx, skipState, els[skipIdx], currentPos);
+      if (ctx.matchUpdated) return;
+      nfaMarkGroupEntered(elem);
       state.elemIdx = elem.next;
-      nfaAdvanceState(ctx, state, currentPos, visited);
+      nfaRouteToElem(ctx, state, els[state.elemIdx], currentPos);
     } else {
+      nfaMarkGroupEntered(elem);
       state.elemIdx = elem.next;
-      nfaAdvanceState(ctx, state, currentPos, visited);
-      if (skipState) nfaAdvanceState(ctx, skipState, currentPos, visited);
+      nfaRouteToElem(ctx, state, els[state.elemIdx], currentPos);
+      if (ctx.matchUpdated) return;
+      if (skipState) nfaRouteToElem(ctx, skipState, els[skipIdx], currentPos);
     }
   }
-  function nfaAdvanceEnd(ctx, state, elem, currentPos, visited) {
+  function nfaAdvanceEnd(ctx, state, elem, currentPos) {
+    const els = simPat.elements;
     const depth = elem.depth;
     const count = state.counts[depth];
-    if (count < elem.min) {
-      // Fast-forward path for nullable bodies (e.g. (A?){2,3}).
-      // Primary loop-back path and fast-forward diverge from same point,
-      // so snapshot before modifying state. Mirrors execRPR.c nfa_advance_end.
-      let ffState = null;
-      if (rprElemCanEmptyLoop(elem))
-        ffState = nfaCloneState(state);
-      // Primary: loop back for real matches
-      for (let d = depth + 1; d < simPat.maxDepth + 1; d++) state.counts[d] = 0;
-      state.elemIdx = elem.jump;
-      nfaRouteToElem(ctx, state, currentPos, visited);
-      // Fast-forward: skip directly to exit with count treated as satisfied
-      if (ffState) {
-        ffState.counts[depth] = 0;
-        ffState.elemIdx = elem.next;
-        const ffNext = simPat.elements[ffState.elemIdx];
-        ffState.isAbsorbable = ffState.isAbsorbable && rprElemIsAbsorbableBranch(ffNext);
-        if (rprElemIsEnd(ffNext) && ffState.counts[ffNext.depth] < RPR_QUANTITY_INF)
-          ffState.counts[ffNext.depth]++;
-        nfaRouteToElem(ctx, ffState, currentPos, visited);
+    if (!rprElemCanExit(elem, count)) {
+      // Below min: loop back; a nullable body may also fast-forward out,
+      // first when the body prefers the empty match.
+      let ffState = null, nextElem = null;
+      if (rprElemCanEmptyLoop(elem)) {
+        ffState = nfaStateClone(state, state.elemIdx);
+        nextElem = nfaStateExitTo(ffState, depth, elem.next);
       }
-    } else if (elem.max !== RPR_QUANTITY_INF && count >= elem.max) {
+      state.elemIdx = elem.jump;
+      const jumpElem = els[state.elemIdx];
+      if (ffState && rprElemIsEmptyPreferred(elem)) {
+        nfaRouteToElem(ctx, ffState, nextElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
+      } else {
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
+        if (ctx.matchUpdated) return;
+        if (ffState) nfaRouteToElem(ctx, ffState, nextElem, currentPos);
+      }
+    } else if (!rprElemCanLoop(elem, count)) {
       // Must exit
-      state.counts[depth] = 0;
-      state.elemIdx = elem.next;
-      const next = simPat.elements[state.elemIdx];
-      state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(next);
-      if (rprElemIsEnd(next) && state.counts[next.depth] < RPR_QUANTITY_INF)
-        state.counts[next.depth]++;
-      nfaRouteToElem(ctx, state, currentPos, visited);
+      const nextElem = nfaStateExitTo(state, depth, elem.next);
+      nfaRouteToElem(ctx, state, nextElem, currentPos);
     } else {
-      // Both: loop or exit
-      const exitState = nfaCloneState(state);
-      exitState.counts[depth] = 0;
-      exitState.elemIdx = elem.next;
-      const exitNext = simPat.elements[exitState.elemIdx];
-      exitState.isAbsorbable = exitState.isAbsorbable && rprElemIsAbsorbableBranch(exitNext);
-      if (rprElemIsEnd(exitNext) && exitState.counts[exitNext.depth] < RPR_QUANTITY_INF)
-        exitState.counts[exitNext.depth]++;
-      for (let d = depth + 1; d < simPat.maxDepth + 1; d++) state.counts[d] = 0;
+      // Loop or exit: greedy loops first, reluctant exits first
+      const exitState = nfaStateClone(state, elem.next);
+      const nextElem = nfaStateExitTo(exitState, depth, elem.next);
       state.elemIdx = elem.jump;
+      const jumpElem = els[state.elemIdx];
       if (rprElemIsReluctant(elem)) {
-        const beforeMatch = ctx.matchedState;
-        nfaRouteToElem(ctx, exitState, currentPos, visited);
-        if (ctx.matchedState !== beforeMatch) return;
-        nfaRouteToElem(ctx, state, currentPos, visited);
+        nfaRouteToElem(ctx, exitState, nextElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
       } else {
-        nfaRouteToElem(ctx, state, currentPos, visited);
-        nfaRouteToElem(ctx, exitState, currentPos, visited);
+        nfaRouteToElem(ctx, state, jumpElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaRouteToElem(ctx, exitState, nextElem, currentPos);
       }
     }
   }
-  function nfaAdvanceVar(ctx, state, elem, currentPos, visited) {
+  function nfaAdvanceVar(ctx, state, elem, currentPos) {
     const depth = elem.depth;
     const count = state.counts[depth];
-    const canLoop = (elem.max === RPR_QUANTITY_INF || count < elem.max);
-    const canExit = (count >= elem.min);
+    const canLoop = rprElemCanLoop(elem, count);
+    const canExit = rprElemCanExit(elem, count);
     if (canLoop && canExit) {
-      const reluctant = rprElemIsReluctant(elem);
-      if (reluctant) {
-        const exitState = nfaCloneState(state);
-        exitState.counts[depth] = 0;
-        exitState.elemIdx = elem.next;
-        const next = simPat.elements[exitState.elemIdx];
-        exitState.isAbsorbable = exitState.isAbsorbable && rprElemIsAbsorbableBranch(next);
-        if (rprElemIsEnd(next) && exitState.counts[next.depth] < RPR_QUANTITY_INF)
-          exitState.counts[next.depth]++;
-        const beforeMatch = ctx.matchedState;
-        nfaRouteToElem(ctx, exitState, currentPos, visited);
-        // Exit found FIN → don't loop (shorter match preferred for reluctant)
-        if (ctx.matchedState !== beforeMatch) return;
-        nfaAddStateUnique(ctx, state, visited);
+      if (rprElemIsReluctant(elem)) {
+        const exitState = nfaStateClone(state, elem.next);
+        const nextElem = nfaStateExitTo(exitState, depth, elem.next);
+        nfaRouteToElem(ctx, exitState, nextElem, currentPos);
+        if (ctx.matchUpdated) return;
+        nfaAppendStateUnique(ctx, state);
       } else {
-        const loopClone = nfaCloneState(state);
-        nfaAddStateUnique(ctx, loopClone, visited);
-        state.counts[depth] = 0;
-        state.elemIdx = elem.next;
-        const next = simPat.elements[state.elemIdx];
-        state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(next);
-        if (rprElemIsEnd(next) && state.counts[next.depth] < RPR_QUANTITY_INF)
-          state.counts[next.depth]++;
-        nfaRouteToElem(ctx, state, currentPos, visited);
+        nfaAppendStateUnique(ctx, nfaStateClone(state, state.elemIdx));
+        const nextElem = nfaStateExitTo(state, depth, elem.next);
+        nfaRouteToElem(ctx, state, nextElem, currentPos);
       }
-    } else if (canLoop) {
-      nfaAddStateUnique(ctx, state, visited);
-    } else if (canExit) {
-      state.counts[depth] = 0;
-      state.elemIdx = elem.next;
-      const next = simPat.elements[state.elemIdx];
-      state.isAbsorbable = state.isAbsorbable && rprElemIsAbsorbableBranch(next);
-      if (rprElemIsEnd(next) && state.counts[next.depth] < RPR_QUANTITY_INF)
-        state.counts[next.depth]++;
-      nfaRouteToElem(ctx, state, currentPos, visited);
+    } else if (!canExit) {
+      nfaAppendStateUnique(ctx, state);
+    } else {
+      const nextElem = nfaStateExitTo(state, depth, elem.next);
+      nfaRouteToElem(ctx, state, nextElem, currentPos);
     }
   }
 
-  // ---- Absorption phase (Phase 2) -------------------------------------
-  function rprElemIsAbsorbable(e) { return (e.flags & RPR_ELEM_ABSORBABLE) !== 0; }
+  // ---- Absorption phase -----------------------------------------------
   function nfaUpdateAbsorptionFlags(ctx) {
     // Monotonic: once hasAbsorbable goes false, it stays false.
     if (!ctx.hasAbsorbable) { ctx.allAbsorbable = false; return; }
@@ -4228,6 +4456,8 @@ Nav Mark Lookahead: <count> | runtime | retain all
     for (const s of ctx.states) {
       if (s.isAbsorbable) has = true; else all = false;
     }
+    // A recorded match makes the context non-absorbable.
+    if (ctx.matchedState) all = false;
     ctx.hasAbsorbable = has;
     ctx.allAbsorbable = all;
   }
@@ -4246,17 +4476,19 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
     return true;
   }
+  function nfaIsLive(c) {
+    return c.status !== 'dead' && c.status !== 'absorbed';
+  }
   function nfaAbsorbContexts() {
     if (!simPat.isAbsorbable) return;
-    for (const c of simContexts)
-      if (c.status === 'alive') nfaUpdateAbsorptionFlags(c);
-    // Newest first; try to absorb into any older alive context
+    for (const c of simContexts) if (nfaIsLive(c)) nfaUpdateAbsorptionFlags(c);
+    // Newest first; absorb into an older in-progress context
     for (let i = simContexts.length - 1; i >= 0; i--) {
       const ctx = simContexts[i];
-      if (ctx.status !== 'alive' || !ctx.allAbsorbable) continue;
+      if (!nfaIsLive(ctx) || ctx.states.length === 0 || !ctx.allAbsorbable) continue;
       for (let j = i - 1; j >= 0; j--) {
         const older = simContexts[j];
-        if (older.status !== 'alive' || !older.hasAbsorbable) continue;
+        if (!nfaIsLive(older) || older.states.length === 0 || !older.hasAbsorbable) continue;
         if (nfaStatesCovered(older, ctx)) {
           ctx.status = 'absorbed';
           ctx.absorbedBy = older.id;
@@ -4271,18 +4503,108 @@ Nav Mark Lookahead: <count> | runtime | retain all
     }
   }
 
+  // ---- One row for every context (ExecRPRProcessRow) -------------------
+  // fired: names of the variables true on the row; null ends the partition
+  // (ExecRPRFinalizeAllContexts).  The context for the new row is started
+  // first, as nodeWindowAgg.c does after the previous row.
+  function simStepRow(fired) {
+    if (fired === null) {
+      for (const ctx of simContexts) {
+        if (!nfaIsLive(ctx) || ctx.states.length === 0) continue;
+        nfaMatch(ctx, null);
+        nfaAdvance(ctx, simRowNum);
+        nfaUpdateStatus(ctx);
+      }
+      return;
+    }
+    simRowNum += 1;
+    const rowIdx = simRowNum;
+    simContexts = simContexts.filter(nfaIsLive);
+    const fresh = nfaCreateContext(rowIdx);
+    simContexts.push(fresh);
+    simCtxByRow[rowIdx] = fresh;
+
+    // 1. Match
+    for (const ctx of simContexts) {
+      if (!nfaIsLive(ctx) || ctx.states.length === 0) continue;
+      // Snapshot classifiers BEFORE match so we can show how far this
+      // context got if every state dies on this row.
+      const before = ctx.states.map(s => ({
+        classifier: s.classifier.slice(),
+        nextVar: simPat.varNames[simPat.elements[s.elemIdx].varId] || null
+      }));
+      nfaMatch(ctx, fired);
+      if (ctx.states.length === 0) {
+        ctx.lastSnapshot = before;
+        ctx.failedRow = rowIdx;
+        ctx.failedFired = fired.slice();
+      }
+    }
+    // 2. Absorb
+    nfaAbsorbContexts();
+    // 3. Advance, then SKIP PAST LAST ROW frees the contexts inside a match
+    for (let i = 0; i < simContexts.length; i++) {
+      const ctx = simContexts[i];
+      if (!nfaIsLive(ctx)) continue;
+      if (ctx.states.length > 0) {
+        nfaAdvance(ctx, rowIdx);
+        if (ctx.matchUpdated && simSkipPastLast) {
+          for (let j = i + 1; j < simContexts.length; j++) {
+            const other = simContexts[j];
+            if (!nfaIsLive(other)) continue;
+            if (other.startRow > ctx.endRow) break;
+            other.status = 'dead';
+            other.skippedBy = ctx.id;
+            other.states = [];
+          }
+        }
+      }
+      nfaUpdateStatus(ctx);
+    }
+  }
+
   function simEsc(s) {
     return String(s).replace(/[&<>"']/g, c => ({
       '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
     }[c]));
   }
 
+  // Keywords that quote_identifier() quotes (reserved, column-name and
+  // type/function-name keywords from kwlist.h).
+  const SIM_QUOTED_KEYWORDS = new Set((
+    'all analyse analyze and any array as asc asymmetric authorization between ' +
+    'bigint binary bit boolean both case cast char character check coalesce ' +
+    'collate collation column concurrently constraint create cross ' +
+    'current_catalog current_date current_role current_schema current_time ' +
+    'current_timestamp current_user dec decimal default deferrable desc distinct ' +
+    'do else end except exists extract false fetch float for foreign freeze from ' +
+    'full grant greatest group grouping having ilike in initially inner inout int ' +
+    'integer intersect interval into is isnull join json json_array ' +
+    'json_arrayagg json_exists json_object json_objectagg json_query json_scalar ' +
+    'json_serialize json_table json_value lateral leading least left like limit ' +
+    'localtime localtimestamp merge_action national natural nchar none normalize ' +
+    'not notnull null nullif numeric offset on only or order out outer overlaps ' +
+    'overlay placing position precision primary real references returning right ' +
+    'row select session_user setof similar smallint some substring symmetric ' +
+    'system_user table tablesample then time timestamp to trailing treat trim ' +
+    'true union unique user using values varchar variadic verbose when where ' +
+    'window with xmlattributes xmlconcat xmlelement xmlexists xmlforest ' +
+    'xmlnamespaces xmlparse xmlpi xmlroot xmlserialize xmltable').split(' '));
+  // quote_pattern_variable(): quote_identifier() plus "permute"
+  function simQuoteVar(name) {
+    if (/^[a-z_][a-z0-9_$]*$/.test(name) && !SIM_QUOTED_KEYWORDS.has(name) &&
+        name !== 'permute')
+      return name;
+    return '"' + name.replace(/"/g, '""') + '"';
+  }
+
   function simElemTypeLabel(e) {
     if (rprElemIsBegin(e)) return 'BEGIN';
     if (rprElemIsEnd(e))   return 'END';
     if (rprElemIsAlt(e))   return 'ALT';
+    if (rprElemIsSep(e))   return 'SEP';
     if (rprElemIsFin(e))   return 'FIN';
-    return simPat.varNames[e.varId] || ('var#' + e.varId);
+    return simQuoteVar(simPat.varNames[e.varId]);
   }
   function simQuantStr(min, max) {
     if (min === 1 && max === 1) return '1..1';
@@ -4293,11 +4615,12 @@ Nav Mark Lookahead: <count> | runtime | retain all
     const parts = [];
     if (flags & RPR_ELEM_RELUCTANT)         parts.push('rel');
     if (flags & RPR_ELEM_EMPTY_LOOP)        parts.push('elp');
+    if (flags & RPR_ELEM_EMPTY_PREFERRED)   parts.push('epr');
     if (flags & RPR_ELEM_ABSORBABLE_BRANCH) parts.push('rgn');
     if (flags & RPR_ELEM_ABSORBABLE)        parts.push('abs');
     return parts.join(' ');
   }
-  // ---- Deparse: flat NFA → pattern string (mirrors deparse_rpr_pattern in explain.c)
+  // ---- Deparse: flat NFA → pattern string (deparse_rpr_pattern in explain.c)
   function simAppendQuant(parts, elem) {
     if (elem.min === 0 && elem.max === RPR_QUANTITY_INF) parts.push('*');
     else if (elem.min === 1 && elem.max === RPR_QUANTITY_INF) parts.push('+');
@@ -4305,96 +4628,76 @@ Nav Mark Lookahead: <count> | runtime | retain all
     else if (elem.max === RPR_QUANTITY_INF) parts.push('{' + elem.min + ',}');
     else if (elem.min === elem.max && elem.min !== 1) parts.push('{' + elem.min + '}');
     else if (elem.min !== 1 || elem.max !== 1) parts.push('{' + elem.min + ',' + elem.max + '}');
-    if (rprElemIsReluctant(elem)) {
-      if (elem.min === 1 && elem.max === 1) parts.push('{1}');
-      parts.push('?');
-    }
-    if (rprElemIsAbsorbable(elem)) parts.push('"');
-    else if (rprElemIsAbsorbableBranch(elem)) parts.push("'");
+    if (rprElemIsReluctant(elem)) parts.push('?');
+    // # comparison point, ~ absorbable region
+    if (rprElemIsAbsorbable(elem)) parts.push('#');
+    else if (rprElemIsAbsorbableBranch(elem)) parts.push('~');
   }
-  function simDeparseElements(pat, ctx, groupDepth, altSeps) {
-    while (ctx.idx < pat.elements.length) {
-      const elem = pat.elements[ctx.idx];
-      if (rprElemIsFin(elem)) break;
-      if (rprElemIsEnd(elem) && elem.depth === groupDepth) break;
-      const sepPos = altSeps.indexOf(ctx.idx);
-      if (sepPos !== -1) {
-        while (ctx.prevDepth > elem.depth) { ctx.buf.push(')'); ctx.prevDepth--; }
-        ctx.buf.push(' | ');
-        ctx.needSpace = false;
-        altSeps.splice(sepPos, 1);
+  function simDeparseSeq(pat, start, limit, buf) {
+    let i = start;
+    let first = true;
+    while (i < limit && !rprElemIsFin(pat.elements[i])) {
+      if (!first) buf.push(' ');
+      first = false;
+      i = simDeparseNode(pat, i, limit, buf);
+    }
+  }
+  function simDeparseNode(pat, idx, limit, buf) {
+    const elem = pat.elements[idx];
+    if (rprElemIsVar(elem)) {
+      buf.push(simQuoteVar(pat.varNames[elem.varId]));
+      simAppendQuant(buf, elem);
+      return idx + 1;
+    }
+    if (rprElemIsBegin(elem)) {
+      const end = simMatchEnd(pat, idx);
+      const loneAlt = (idx + 1 < end && rprElemIsAlt(pat.elements[idx + 1]) &&
+                       simAltScopeEnd(pat, idx + 1) === end);
+      if (loneAlt) {
+        simDeparseNode(pat, idx + 1, end, buf);
+      } else {
+        buf.push('(');
+        simDeparseSeq(pat, idx + 1, end, buf);
+        buf.push(')');
       }
-      if (rprElemIsAlt(elem)) simDeparseAlt(pat, ctx, altSeps);
-      else if (rprElemIsBegin(elem)) simDeparseGroup(pat, ctx);
-      else if (rprElemIsVar(elem)) simDeparseVar(pat, ctx, altSeps);
-      else ctx.idx++;
+      simAppendQuant(buf, pat.elements[end]);
+      return end + 1;
     }
+    // ALT: "( b1 | b2 | ... )", each branch up to its SEP
+    const altEnd = simAltScopeEnd(pat, idx);
+    let branchStart = elem.next;
+    let sepIdx = elem.jump;
+    let first = true;
+    buf.push('(');
+    while (sepIdx !== RPR_ELEMIDX_INVALID) {
+      const sepElem = pat.elements[sepIdx];
+      if (!first) buf.push(' | ');
+      first = false;
+      simDeparseSeq(pat, branchStart, sepIdx, buf);
+      branchStart = sepElem.next;
+      sepIdx = sepElem.jump;
+    }
+    buf.push(')');
+    return altEnd;
   }
-  function simDeparseGroup(pat, ctx) {
-    const begin = pat.elements[ctx.idx];
-    const childDepth = begin.depth + 1;
-    let singleAlt = false;
-    if (ctx.idx + 1 < pat.elements.length && rprElemIsAlt(pat.elements[ctx.idx + 1])) {
-      singleAlt = true;
-      for (let j = ctx.idx + 2; j < pat.elements.length; j++) {
-        const e = pat.elements[j];
-        if (rprElemIsEnd(e) && e.depth === begin.depth) break;
-        if (e.depth <= childDepth) { singleAlt = false; break; }
-      }
+  function simMatchEnd(pat, beginIdx) {
+    const d = pat.elements[beginIdx].depth;
+    for (let i = beginIdx + 1; i < pat.numElements; i++) {
+      const e = pat.elements[i];
+      if (rprElemIsEnd(e) && e.depth === d) return i;
     }
-    if (!singleAlt) {
-      if (ctx.needSpace) ctx.buf.push(' ');
-      ctx.buf.push('(');
-      ctx.needSpace = false;
-    }
-    ctx.prevDepth = childDepth;
-    ctx.idx++;
-    simDeparseElements(pat, ctx, begin.depth, []);
-    const end = pat.elements[ctx.idx];
-    while (ctx.prevDepth > end.depth + 1) { ctx.buf.push(')'); ctx.prevDepth--; }
-    if (!singleAlt) ctx.buf.push(')');
-    simAppendQuant(ctx.buf, end);
-    ctx.prevDepth = end.depth;
-    ctx.needSpace = true;
-    ctx.idx++;
+    return -1;
   }
-  function simDeparseAlt(pat, ctx, altSeps) {
-    const elem = pat.elements[ctx.idx];
-    while (ctx.prevDepth > elem.depth) { ctx.buf.push(')'); ctx.prevDepth--; ctx.needSpace = true; }
-    while (ctx.prevDepth < elem.depth) {
-      if (ctx.needSpace) ctx.buf.push(' ');
-      ctx.buf.push('(');
-      ctx.prevDepth++;
-      ctx.needSpace = false;
-    }
-    if (elem.next !== RPR_ELEMIDX_INVALID) {
-      const firstElem = pat.elements[elem.next];
-      if (firstElem.jump !== RPR_ELEMIDX_INVALID) altSeps.push(firstElem.jump);
-    }
-    if (elem.jump !== RPR_ELEMIDX_INVALID) altSeps.push(elem.jump);
-    ctx.idx++;
-  }
-  function simDeparseVar(pat, ctx, altSeps) {
-    const elem = pat.elements[ctx.idx];
-    while (ctx.prevDepth < elem.depth) {
-      if (ctx.needSpace) ctx.buf.push(' ');
-      ctx.buf.push('(');
-      ctx.prevDepth++;
-      ctx.needSpace = false;
-    }
-    while (ctx.prevDepth > elem.depth) { ctx.buf.push(')'); ctx.prevDepth--; }
-    if (ctx.needSpace) ctx.buf.push(' ');
-    ctx.buf.push(pat.varNames[elem.varId]);
-    simAppendQuant(ctx.buf, elem);
-    ctx.needSpace = true;
-    if (elem.jump !== RPR_ELEMIDX_INVALID) altSeps.push(elem.jump);
-    ctx.idx++;
+  function simAltScopeEnd(pat, idx) {
+    let sepIdx = pat.elements[idx].jump;
+    while (pat.elements[sepIdx].jump !== RPR_ELEMIDX_INVALID)
+      sepIdx = pat.elements[sepIdx].jump;
+    return sepIdx + 1;
   }
   function simDeparsePattern(pat) {
-    const ctx = { idx: 0, buf: [], prevDepth: 0, needSpace: false };
-    simDeparseElements(pat, ctx, -1, []);
-    while (ctx.prevDepth > 0) { ctx.buf.push(')'); ctx.prevDepth--; }
-    return ctx.buf.join('');
+    const buf = [];
+    simDeparseSeq(pat, 0, pat.numElements, buf);
+    return buf.join('');
   }
 
   // Tap the compiled-NFA box itself to collapse/expand it.
@@ -4418,7 +4721,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
       const nxt = (e.next === RPR_ELEMIDX_INVALID) ? '·' : String(e.next);
       const jmp = (e.jump === RPR_ELEMIDX_INVALID) ? '·' : String(e.jump);
       return String(i).padStart(W_IDX) + ' ' +
-             simEsc(simElemTypeLabel(e)).padEnd(W_TYPE) +
+             simEsc((simElemTypeLabel(e) + ' ').padEnd(W_TYPE)) +
              String(e.depth).padEnd(W_DEPTH) +
              simQuantStr(e.min, e.max).padEnd(W_QUANT) +
              nxt.padEnd(W_NEXT) +
@@ -4494,54 +4797,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     const fired = Array.from(list.querySelectorAll('.sim-var.is-selected'))
       .map(b => b.dataset.var);
     simRowHistory.push(fired);
-    simRowNum += 1;
-    const rowIdx = simRowNum;
-
-    // Drop contexts killed (dead) or absorbed in the previous turn.
-    simContexts = simContexts.filter(c => c.status !== 'dead' && c.status !== 'absorbed');
-
-    // PAST LAST ROW: at every row position, attempt a new match unless
-    // already covered by an accepted match. Contexts run in parallel and
-    // are pruned after a match completes.
-    let coveredUpTo = 0;
-    for (const c of simContexts)
-      if (c.status === 'accepted' && c.endRow > coveredUpTo) coveredUpTo = c.endRow;
-    if (rowIdx > coveredUpTo) simContexts.push(nfaCreateContext(rowIdx));
-
-    // Process the row across all alive contexts.
-    for (const ctx of simContexts) {
-      if (ctx.status !== 'alive') continue;
-      // Snapshot classifiers BEFORE match so we can show how far this
-      // context got if every state dies on this row.
-      const before = ctx.states.map(s => ({
-        classifier: s.classifier.slice(),
-        nextVar: simPat.varNames[simPat.elements[s.elemIdx].varId] || null
-      }));
-      nfaMatch(ctx, fired);
-      if (ctx.states.length === 0) {
-        ctx.lastSnapshot = before;
-        ctx.failedRow = rowIdx;
-        ctx.failedFired = fired.slice();
-      }
-    }
-    nfaAbsorbContexts();
-    for (const ctx of simContexts) {
-      if (ctx.status !== 'alive') continue;
-      nfaAdvance(ctx, rowIdx);
-      nfaUpdateStatus(ctx);
-    }
-    // Prune contexts started within an earlier accepted match's range
-    // (lex-leftmost preferment).  Includes contexts that accepted in the
-    // same step — without this, concurrent accepts both render as matched.
-    for (const acc of simContexts) {
-      if (acc.status !== 'accepted') continue;
-      for (const other of simContexts) {
-        if (other === acc) continue;
-        if (other.status !== 'alive' && other.status !== 'accepted') continue;
-        if (other.startRow > acc.startRow && other.startRow <= acc.endRow)
-          other.status = 'dead';
-      }
-    }
+    simStepRow(fired);
 
     list.querySelectorAll('.sim-var.is-selected')
       .forEach(b => b.classList.remove('is-selected'));
@@ -4565,8 +4821,9 @@ Nav Mark Lookahead: <count> | runtime | retain all
             ? 'fila ' + ctx.startRow
             : 'filas ' + ctx.startRow + '–' + simRowNum);
       const tag = ctx.status === 'accepted'              ? 'coincidió'
-                : ctx.status === 'dead'                  ? 'muerto'
                 : ctx.status === 'absorbed'              ? 'absorbido → ctx#' + ctx.absorbedBy
+                : ctx.status === 'dead' && ctx.skippedBy    ? 'saltado → ctx#' + ctx.skippedBy
+                : ctx.status === 'dead'                  ? 'muerto'
                 : (ctx.status === 'alive' && ctx.matchedState) ? 'vivo · candidato'
                                                                : 'vivo';
       let lines = '';
@@ -4655,6 +4912,7 @@ Nav Mark Lookahead: <count> | runtime | retain all
     simRowNum = 0;
     simRowHistory = [];
     simContexts = [];
+    simCtxByRow = [];
     simCtxIdSeq = 0;
     simRenderSession();
   }
