@@ -13,13 +13,13 @@
   PGConf.dev 2027 talk deck (CF 7767). Single file: fonts from Google Fonts, images inline;
   only the narration (audio/) is separate.
   Keys by mode (README.md, Keys, has the full tables):
-    slide:     Right/Space/PageDown/Enter next, Left/PageUp/Backspace/
-               Shift+Space previous, Home/End, number + Enter jump,
-               Up overview, Down notes view, w presenter window,
-               a autoplay, s sound (audio of each step, keys move on),
-               p pause/resume the audio, h help, Esc cancel.  Mouse: click = Right, above the header rule =
+    slide:     Right/Enter next, Left/Backspace previous step,
+               PageUp/PageDown previous/next slide, Home/End,
+               Up overview, Down notes view, p presenter window,
+               a autoplay, v voice (audio of each step, keys move on),
+               Space pause/resume the audio (either window), h help, Esc cancel.  Mouse: click = Right, above the header rule =
                Up, below the footer rule = Down, right click = Left.
-    overview:  arrows pick, Home/End, Enter/Space/click go, Esc close.
+    overview:  arrows pick, Home/End, Enter/click go, Esc close.
     notes:     Down/Esc close, other keys as on the slide; click on the
                still as on the slide, on a cue = that step, on the notes
                text = close.
@@ -337,6 +337,24 @@
   .pgcover .pgc-links .pgc-lang a.on { background: var(--pg-blue); border-color: transparent; color: var(--white); font-weight: 600; }
   html.print .pgc-links, html.notes .pgc-links { display: none; }
   @media print { .pgc-links { display: none; } }
+  /* cover: one click starts autoplay with sound; not in the PDFs */
+  /* under the title, in the middle of the slide (the hero box is centred, 64px each side) */
+  .pgcover .pgc-play { position: absolute; left: 50%; top: 330px; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 10px; padding: 8px 22px 8px 18px; border: 1.5px solid var(--pg-blue); border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85); color: var(--pg-blue); font: 600 17px/1.2 'IBM Plex Sans', sans-serif; letter-spacing: .02em;
+    white-space: nowrap; cursor: pointer; }
+  .pgcover .pgc-play [aria-hidden] { font-size: 13px; }
+  html.auto-on .pgcover .pgc-play { display: none; }   /* gone once autoplay runs; back when it stops */
+  .pgcover .pgc-play:hover { background: var(--white); border-color: var(--pg-dark); color: var(--pg-dark); }
+  html.print .pgc-play, html.notes .pgc-play, html.presenter .pgc-play { display: none; }
+  @media print { .pgc-play { display: none; } }
+  /* autoplay: the DRAFT badge also says how to pause (audience window only);
+     without a draft date the badge holds that alone, and only then */
+  .gc-draft .gc-autohint, .gc-draft.gc-hintonly { display: none; }
+  html.present.auto-on:not(.presenter) .slide > .gc-draft .gc-autohint { display: inline; }
+  html.present.auto-on:not(.presenter) .slide > .gc-draft.gc-hintonly { display: block; }
+  .gc-autohint .h-held, html.auto-held .gc-autohint .h-run { display: none; }   /* says what Space does now */
+  html.auto-held .gc-autohint .h-held { display: inline; }
   /* the same PDFs on the last slide, under the thanks; not in the PDFs either */
   .g4-end .g4-pdf { margin-top: 28px; display: flex; align-items: center; gap: 10px;
     font-family: 'JetBrains Mono', 'IBM Plex Sans KR', monospace; font-size: 14px; letter-spacing: .02em; color: var(--muted); }
@@ -443,6 +461,8 @@
       background: #2a3540; border-radius: 3px; padding: 0 6px; }
     #pinfo .keys b { margin-right: 4px; }
     #pinfo .keys span { margin-right: 14px; white-space: nowrap; }
+    #pinfo [data-k] { cursor: pointer; }   /* a click does what the key does */
+    #pinfo .keys [data-k]:hover { color: #e8eef3; }
     /* help: a box in the middle, only as large as its text; the slide stays around it */
     html.present #help.on {
       display: block; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -1285,6 +1305,7 @@
     <p class="pgc-over">PGConf.dev 2027 발표 / CF <span data-v="meta.cf" data-fmt="raw"></span></p>
     <h1><span class="a">먼저 잰다:</span><br>넘친 tuplestore가 seek하게 만들기<br><span class="m">(그리고 블록 다시 읽기 멈추기)</span></h1>
     <p class="pgc-sub"><span class="mono">tuplestore</span>가 한 행씩 걷기를 멈추는 곳</p>
+    <button class="pgc-play" type="button"><span aria-hidden="true">&#9654;</span> 음성과 함께 자동 재생</button>
   </div>
   <div class="pgc-qr"><div class="qr" data-qr style="width:160px;height:160px"></div><span>슬라이드</span>
     <div class="pgc-scan" aria-hidden="true"><span translate="no">Scan me!</span>
@@ -3116,12 +3137,13 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           s.appendChild(t);
         }
       }
-      if (DRAFT) {
-        var dr = document.createElement('div');
-        dr.className = 'gc-draft';
-        dr.textContent = DRAFT;
-        s.appendChild(dr);
-      }
+      var dr = document.createElement('div'), ah = document.createElement('span');
+      dr.className = DRAFT ? 'gc-draft' : 'gc-draft gc-hintonly';
+      dr.textContent = DRAFT;
+      ah.className = 'gc-autohint';           /* shown while autoplay runs */
+      ah.innerHTML = (DRAFT ? ' / ' : '') + '<span class="h-run">Space로 일시 정지</span><span class="h-held">Space로 재개</span>';
+      dr.appendChild(ah);
+      s.appendChild(dr);
       if (!s.classList.contains('cover')) {
         var f = document.createElement('div');
         f.className = 'foot';
@@ -3325,7 +3347,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   }
   /* the presenter clock: started at t0; it stands still while the audio is
      paused (p, in either window): the pause is added to t0 when it ends */
-  var t0 = 0, pauseAt = 0;
+  var t0 = 0, pauseAt = 0, lastPinfo = '';
   function clockSync() {
     var p = paused || pauseThere;
     if (p && !pauseAt) pauseAt = Date.now();
@@ -3396,14 +3418,15 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       if (at && at[s.getAttribute('data-section')]) {
         secStart = at[s.getAttribute('data-section')][0]; nextStart = at[s.getAttribute('data-section')][1]; plan = '자동 재생';
       }
-      document.getElementById('pinfo').innerHTML =
+      var pinfoHTML =
         '<div class="k">경과</div><div class="clockrow"><span class="clock' + (el > nextStart ? ' late' : '') + '">' + mmss(el) + '</span>' +
-        '<span class="modes"><span class="mode auto' + (auto || autoThere ? ' on' : '') + '">자동 재생</span>' +
-        '<span class="mode snd' + (sound || soundThere ? ' on' : '') + '">소리</span>' +
-        '<span class="mode pau' + (paused || pauseThere ? ' on' : '') + '">일시 정지</span></span></div>' +
-        '<div class="keys"><span><b>a</b>자동 재생</span><span><b>s</b>소리</span><span><b>p</b>일시 정지</span>' +
-        '<span><b>t</b>초기화</span><span><b>h</b>도움말</span></div>' +
+        '<span class="modes"><span class="mode auto' + (auto || autoThere ? ' on' : '') + '" data-k="a">자동 재생</span>' +
+        '<span class="mode snd' + (sound || soundThere ? ' on' : '') + '" data-k="v">음성</span>' +
+        '<span class="mode pau' + (paused || pauseThere ? ' on' : '') + '" data-k=" ">일시 정지</span></span></div>' +
+        '<div class="keys"><span data-k="a"><b>a</b>자동 재생</span><span data-k="v"><b>v</b>음성</span><span data-k=" "><b>Space</b>일시 정지</span>' +
+        '<span data-k="t"><b>t</b>초기화</span><span data-k="h"><b>h</b>도움말</span></div>' +
         '<div class="k">섹션 (' + plan + ' 시작 - 끝)</div><div>' + esc(sec.name) + ' (' + mmss(secStart) + ' - ' + mmss(nextStart) + ')</div>';
+      if (pinfoHTML !== lastPinfo) { lastPinfo = pinfoHTML; document.getElementById('pinfo').innerHTML = pinfoHTML; }   /* redrawn only on a change */
     }
     var ov = document.getElementById('overview');
     if (ov.classList.contains('on')) markOverview();
@@ -3528,6 +3551,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     var a = jump ? '이동: ' + jump : '';
     h.textContent = a;                 /* autoplay is shown in the presenter window only */
     h.classList.toggle('on', !!a);
+    root.classList.toggle('auto-on', !!auto);   /* the pause hint in the DRAFT badge */
   }
   function clearJump() {
     jump = '';
@@ -3538,7 +3562,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
      ended, whichever is later; a step with no audio waits data-auto seconds
      (default 6), and at least as long as the animation.  Any move, by key or click, starts the
      audio of the step moved to; the last slide's last step ends it.
-     Sound (s): the same audio on every move, but the keys move on.
+     Voice (v): the same audio on every move, but the keys move on.
      Audio plays in one window only: turning a mode on here turns both off
      in the other window.  On a new slide the audio starts SLIDE_DELAY ms
      late, after the fade, so the eye arrives first. */
@@ -3596,8 +3620,11 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     if (Deck.cur >= lastMain && Deck.step === stepsOf(slides[Deck.cur])) { toggleAuto(); return; }
     next();
   }
-  function sendAudio() { send({ type: 'audio', auto: !!auto, sound: !!sound, paused: !!paused }); }
-  /* Pause (p): stops the audio where it is, and autoplay with it; p again goes
+  function sendAudio() {
+    send({ type: 'audio', auto: !!auto, sound: !!sound, paused: !!paused });
+    root.classList.toggle('auto-held', !!(auto && paused));   /* the badge says Space for resume */
+  }
+  /* Pause (Space): stops the audio where it is, and autoplay with it; Space again goes
      on from there.  A move by key or click also goes on, with the step moved
      to.  Works from either window: the one that plays the audio pauses. */
   function togglePause() {
@@ -3608,7 +3635,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     paused = paused ? 0 : 1;
     if (paused) {
       if (autoTimer) { clearTimeout(autoTimer); autoTimer = 0; }
-      if (startTimer) { clearTimeout(startTimer); startTimer = 0; }   /* p again starts it */
+      if (startTimer) { clearTimeout(startTimer); startTimer = 0; }   /* Space again starts it */
       if (autoAudio) autoAudio.pause();
     } else if (autoAudio) {
       var pr = autoAudio.play();
@@ -3639,7 +3666,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   }
   /* letter keys by their place on the keyboard, so they work with any input
      source (Korean 2-set gives e.key '\u3141' for a, or 'Process' while composing) */
-  var LETTER_CODE = { KeyA: 'a', KeyS: 's', KeyP: 'p', KeyT: 't', KeyW: 'w', KeyH: 'h' };
+  var LETTER_CODE = { KeyA: 'a', KeyV: 'v', KeyT: 't', KeyP: 'p', KeyH: 'h' };
   function onKey(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key;
@@ -3653,11 +3680,11 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     }
     if (PRESENTER && !t0 && k !== 'h' && k !== 'H') t0 = Date.now();
     /* overview open: Left / Right the slide beside, Up / Down the row above or
-       below, Home / End, Enter or Space goes there; any other key works as usual */
+       below, Home / End, Enter goes there; any other key works as usual */
     var ov = document.getElementById('overview'), ovOn = ov.classList.contains('on');
     var ovStep = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -ovCols, ArrowDown: ovCols };
-    if (ovOn && !jump && /^(Arrow(Up|Down|Left|Right)|Home|End|Enter| )$/.test(k)) {
-      if (k === 'Enter' || k === ' ') { var to = ovSel; showOverview(false); go(to, 1); }
+    if (ovOn && !jump && /^(Arrow(Up|Down|Left|Right)|Home|End|Enter)$/.test(k)) {
+      if (k === 'Enter') { var to = ovSel; showOverview(false); go(to, 1); }
       else {
         var n = k === 'Home' ? 0 : k === 'End' ? lastMain : ovSel + ovStep[k];
         if (n >= 0 && n <= lastMain) { ovSel = n; markOverview(); }
@@ -3665,40 +3692,24 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       e.preventDefault();
       return;
     }
-    if (/^[0-9]$/.test(k)) {
-      jump += k;
-      if (jumpTimer) clearTimeout(jumpTimer);
-      jumpTimer = setTimeout(function () { clearJump(); hud(); }, JUMP_MS);
-      hud();
-      return;
-    }
-    if (k === 'Enter' && jump) {
-      var id = 's' + (jump.length < 2 ? '0' : '') + jump;
-      var i = indexOfId(id);
-      clearJump(); hud();
-      if (i >= 0) go(i, 1);
-      e.preventDefault();
-      return;
-    }
-    /* any other key drops a pending number, so a stray digit cannot turn a later Enter into a jump */
-    if (jump && k !== 'Shift') { clearJump(); hud(); }
     switch (k) {
-      case ' ': if (e.shiftKey) prev(); else next(); break;
-      case 'ArrowRight': case 'PageDown': case 'Enter': next(); break;
-      case 'ArrowLeft': case 'PageUp': case 'Backspace': prev(); break;
+      case ' ': togglePause(); break;   /* pause / resume the audio, in either window; never a move */
+      case 'ArrowRight': case 'Enter': next(); break;
+      case 'ArrowLeft': case 'Backspace': prev(); break;
+      case 'PageDown': if (Deck.cur < slides.length - 1) go(Deck.cur + 1, 1, { animate: true }); break;   /* a whole slide */
+      case 'PageUp': if (Deck.cur > 0) go(Deck.cur - 1, 1); break;
       case 'Home': go(0, 1); break;
       case 'End': go(lastMain, stepsOf(slides[lastMain])); break;
       case 'ArrowDown': if (!PRESENTER) showNotesView(!NVIEW); break;
-      case 'w': case 'W': if (!PRESENTER) openPresenter(); break;
+      case 'p': case 'P': if (!PRESENTER) openPresenter(); break;
       case 'h': case 'H': showHelp(true); break;
       case 'ArrowUp': showOverview(true); break;
       case 'a': case 'A': toggleAuto(); break;
-      case 's': case 'S': toggleSound(); break;
-      case 'p': case 'P': togglePause(); break;
+      case 'v': case 'V': toggleSound(); break;   /* voice: the audio of each step, the keys move on */
       case 't': case 'T':
         /* reset the clock; the audio of the current step starts again with it,
            in whichever window plays it.  While paused both stand at the start:
-           the clock at 00:00, the audio at the step's beginning, until p */
+           the clock at 00:00, the audio at the step's beginning, until Space */
         if (PRESENTER) {
           t0 = (paused || pauseThere) ? 0 : Date.now();
           pauseAt = 0;
@@ -3720,17 +3731,17 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   /* ----- help (h): the keys by mode; any key or click closes it ----- */
   /* [x] is a key, drawn as a box; arrows by name ([Left] ...) */
   var HELP = [
-    ['슬라이드', [['[Right] [Space] [클릭]', '다음'],
-               ['[Left] [오른쪽 클릭]', '이전'],
+    ['슬라이드', [['[Right] [클릭]', '다음 슬라이드'],
+               ['[Left] [오른쪽 클릭]', '이전 슬라이드'],
+               ['[PgUp] [PgDn]', '이전 / 다음 슬라이드'],
                ['[Home] [End]', '첫 / 마지막 슬라이드'],
-               ['번호 [Enter]', '그 슬라이드로 이동'],
                ['[Up]', '전체 보기'],
                ['[Down]', '노트 보기'],
-               ['[w]', '발표자 창'],
+               ['[p]', '발표자 창'],
                ['[h]', '도움말'],
                ['[Esc]', '자동 재생 중지']]],
-    ['오디오', [['[a]', '자동 재생 켜기 / 끄기'], ['[s]', '소리 켜기 / 끄기'],   /* one row across both columns */
-               ['[p]', '일시 정지 / 계속'], ['[t]', '시계와 단계 다시 시작 (발표자)']]],
+    ['오디오', [['[a]', '자동 재생 켜기 / 끄기'], ['[v]', '음성 켜기 / 끄기'],   /* one row across both columns */
+               ['[Space]', '일시 정지 / 계속'], ['[t]', '시계와 단계 다시 시작 (발표자)']]],
     ['전체 보기', [['[Left] [Right] [Up] [Down]', '고르기'],
                ['[Enter] [클릭]', '이동'],
                ['[Esc]', '닫기']]],
@@ -3760,9 +3771,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       }).join('') + '</table>'; };
       hp.innerHTML = '<div class="cols">' + col([HELP[0]]) + col(HELP.slice(2)) +
         '<h3 class="span">' + esc(audio[0]) + '</h3>' + rows(audio[1].slice(0, 2)) + rows(audio[1].slice(2)) + '</div>' +
-        '<div class="hfoot">아무 키를 누르거나 클릭하면 이 도움말이 닫힘.  글자 키는 어느 입력 소스에서나 동작함.</div>';
-      hp.addEventListener('click', function (ev) { ev.stopPropagation(); showHelp(false); });
-      hp.addEventListener('contextmenu', function (ev) { ev.preventDefault(); ev.stopPropagation(); showHelp(false); });
+        '<div class="hfoot">아무 키를 누르거나 바깥을 클릭하면 이 도움말이 닫힘.  글자 키는 어느 입력 소스에서나 동작함.</div>';
+      /* a click inside the box keeps it open (and goes nowhere else) */
+      hp.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      hp.addEventListener('contextmenu', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
     }
     hp.classList.toggle('on', !!on);
   }
@@ -6288,6 +6300,41 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   if (PRESENTER) send({ type: 'hello' });
   window.addEventListener('resize', function () { layout(); buildOverview(); });
   window.addEventListener('keydown', onKey);
+  /* help open: a click (or right click) outside the box only closes it; it goes to
+     nothing else first (no link, button, hint or move), so it is caught early */
+  ['click', 'contextmenu'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var hp = document.getElementById('help');
+      if (!hp.classList.contains('on') || hp.contains(e.target)) return;
+      if (PRESENTER && document.getElementById('pinfo').contains(e.target)) return;   /* acted on at pointerdown */
+      e.preventDefault();
+      e.stopPropagation();
+      showHelp(false);
+    }, true);
+  });
+  /* presenter: a press on a mode or a key in the clock panel acts as that key.  On
+     pointerdown: the panel is redrawn every second, and a click could land on a
+     replaced element.  The click that follows goes nowhere (no move). */
+  if (PRESENTER) {
+    var pi = document.getElementById('pinfo');
+    pi.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      if (document.getElementById('help').classList.contains('on')) { showHelp(false); return; }
+      var t = e.target.closest && e.target.closest('[data-k]');
+      if (t) press(t.getAttribute('data-k'));
+    });
+    pi.addEventListener('click', function (e) { e.stopPropagation(); });
+  }
+  /* the cover's Auto play button: sound on, then autoplay from here (the button hides while it runs);
+     blurred at once, so Space goes to the keys and not to the button again */
+  Array.prototype.forEach.call(document.querySelectorAll('.pgc-play'), function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      b.blur();
+      if (!sound) toggleSound();
+      if (!auto) toggleAuto();
+    });
+  });
   /* presenter: the mouse wheel anywhere scrolls the notes, nothing else */
   if (PRESENTER) window.addEventListener('wheel', function (e) {
     if (document.getElementById('overview').classList.contains('on')) return;

@@ -13,13 +13,13 @@
   PGConf.dev 2027 talk deck (CF 7767). Single file: fonts from Google Fonts, images inline;
   only the narration (audio/) is separate.
   Keys by mode (README.md, Keys, has the full tables):
-    slide:     Right/Space/PageDown/Enter next, Left/PageUp/Backspace/
-               Shift+Space previous, Home/End, number + Enter jump,
-               Up overview, Down notes view, w presenter window,
-               a autoplay, s sound (audio of each step, keys move on),
-               p pause/resume the audio, h help, Esc cancel.  Mouse: click = Right, above the header rule =
+    slide:     Right/Enter next, Left/Backspace previous step,
+               PageUp/PageDown previous/next slide, Home/End,
+               Up overview, Down notes view, p presenter window,
+               a autoplay, v voice (audio of each step, keys move on),
+               Space pause/resume the audio (either window), h help, Esc cancel.  Mouse: click = Right, above the header rule =
                Up, below the footer rule = Down, right click = Left.
-    overview:  arrows pick, Home/End, Enter/Space/click go, Esc close.
+    overview:  arrows pick, Home/End, Enter/click go, Esc close.
     notes:     Down/Esc close, other keys as on the slide; click on the
                still as on the slide, on a cue = that step, on the notes
                text = close.
@@ -337,6 +337,24 @@
   .pgcover .pgc-links .pgc-lang a.on { background: var(--pg-blue); border-color: transparent; color: var(--white); font-weight: 600; }
   html.print .pgc-links, html.notes .pgc-links { display: none; }
   @media print { .pgc-links { display: none; } }
+  /* cover: one click starts autoplay with sound; not in the PDFs */
+  /* under the title, in the middle of the slide (the hero box is centred, 64px each side) */
+  .pgcover .pgc-play { position: absolute; left: 50%; top: 330px; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 10px; padding: 8px 22px 8px 18px; border: 1.5px solid var(--pg-blue); border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85); color: var(--pg-blue); font: 600 17px/1.2 'IBM Plex Sans', sans-serif; letter-spacing: .02em;
+    white-space: nowrap; cursor: pointer; }
+  .pgcover .pgc-play [aria-hidden] { font-size: 13px; }
+  html.auto-on .pgcover .pgc-play { display: none; }   /* gone once autoplay runs; back when it stops */
+  .pgcover .pgc-play:hover { background: var(--white); border-color: var(--pg-dark); color: var(--pg-dark); }
+  html.print .pgc-play, html.notes .pgc-play, html.presenter .pgc-play { display: none; }
+  @media print { .pgc-play { display: none; } }
+  /* autoplay: the DRAFT badge also says how to pause (audience window only);
+     without a draft date the badge holds that alone, and only then */
+  .gc-draft .gc-autohint, .gc-draft.gc-hintonly { display: none; }
+  html.present.auto-on:not(.presenter) .slide > .gc-draft .gc-autohint { display: inline; }
+  html.present.auto-on:not(.presenter) .slide > .gc-draft.gc-hintonly { display: block; }
+  .gc-autohint .h-held, html.auto-held .gc-autohint .h-run { display: none; }   /* says what Space does now */
+  html.auto-held .gc-autohint .h-held { display: inline; }
   /* the same PDFs on the last slide, under the thanks; not in the PDFs either */
   .g4-end .g4-pdf { margin-top: 28px; display: flex; align-items: center; gap: 10px;
     font-family: 'JetBrains Mono', 'IBM Plex Sans JP', monospace; font-size: 14px; letter-spacing: .02em; color: var(--muted); }
@@ -443,6 +461,8 @@
       background: #2a3540; border-radius: 3px; padding: 0 6px; }
     #pinfo .keys b { margin-right: 4px; }
     #pinfo .keys span { margin-right: 14px; white-space: nowrap; }
+    #pinfo [data-k] { cursor: pointer; }   /* a click does what the key does */
+    #pinfo .keys [data-k]:hover { color: #e8eef3; }
     /* help: a box in the middle, only as large as its text; the slide stays around it */
     html.present #help.on {
       display: block; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -1285,6 +1305,7 @@
     <p class="pgc-over">PGConf.dev 2027 講演 / CF <span data-v="meta.cf" data-fmt="raw"></span></p>
     <h1><span class="a">まず測る：</span><br>あふれた tuplestore を seek 可能に<br><span class="m">(ブロックの読み直しもなくす)</span></h1>
     <p class="pgc-sub"><span class="mono">tuplestore</span> が1行ずつ歩くのをやめるところ</p>
+    <button class="pgc-play" type="button"><span aria-hidden="true">&#9654;</span> 音声付きで自動再生</button>
   </div>
   <div class="pgc-qr"><div class="qr" data-qr style="width:160px;height:160px"></div><span>スライド</span>
     <div class="pgc-scan" aria-hidden="true"><span translate="no">Scan me!</span>
@@ -3115,12 +3136,13 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           s.appendChild(t);
         }
       }
-      if (DRAFT) {
-        var dr = document.createElement('div');
-        dr.className = 'gc-draft';
-        dr.textContent = DRAFT;
-        s.appendChild(dr);
-      }
+      var dr = document.createElement('div'), ah = document.createElement('span');
+      dr.className = DRAFT ? 'gc-draft' : 'gc-draft gc-hintonly';
+      dr.textContent = DRAFT;
+      ah.className = 'gc-autohint';           /* shown while autoplay runs */
+      ah.innerHTML = (DRAFT ? ' / ' : '') + '<span class="h-run">Spaceで一時停止</span><span class="h-held">Spaceで再開</span>';
+      dr.appendChild(ah);
+      s.appendChild(dr);
       if (!s.classList.contains('cover')) {
         var f = document.createElement('div');
         f.className = 'foot';
@@ -3324,7 +3346,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   }
   /* the presenter clock: started at t0; it stands still while the audio is
      paused (p, in either window): the pause is added to t0 when it ends */
-  var t0 = 0, pauseAt = 0;
+  var t0 = 0, pauseAt = 0, lastPinfo = '';
   function clockSync() {
     var p = paused || pauseThere;
     if (p && !pauseAt) pauseAt = Date.now();
@@ -3395,14 +3417,15 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       if (at && at[s.getAttribute('data-section')]) {
         secStart = at[s.getAttribute('data-section')][0]; nextStart = at[s.getAttribute('data-section')][1]; plan = '自動再生';
       }
-      document.getElementById('pinfo').innerHTML =
+      var pinfoHTML =
         '<div class="k">経過</div><div class="clockrow"><span class="clock' + (el > nextStart ? ' late' : '') + '">' + mmss(el) + '</span>' +
-        '<span class="modes"><span class="mode auto' + (auto || autoThere ? ' on' : '') + '">自動再生</span>' +
-        '<span class="mode snd' + (sound || soundThere ? ' on' : '') + '">音声</span>' +
-        '<span class="mode pau' + (paused || pauseThere ? ' on' : '') + '">一時停止</span></span></div>' +
-        '<div class="keys"><span><b>a</b>自動再生</span><span><b>s</b>音声</span><span><b>p</b>一時停止</span>' +
-        '<span><b>t</b>リセット</span><span><b>h</b>ヘルプ</span></div>' +
+        '<span class="modes"><span class="mode auto' + (auto || autoThere ? ' on' : '') + '" data-k="a">自動再生</span>' +
+        '<span class="mode snd' + (sound || soundThere ? ' on' : '') + '" data-k="v">音声</span>' +
+        '<span class="mode pau' + (paused || pauseThere ? ' on' : '') + '" data-k=" ">一時停止</span></span></div>' +
+        '<div class="keys"><span data-k="a"><b>a</b>自動再生</span><span data-k="v"><b>v</b>音声</span><span data-k=" "><b>Space</b>一時停止</span>' +
+        '<span data-k="t"><b>t</b>リセット</span><span data-k="h"><b>h</b>ヘルプ</span></div>' +
         '<div class="k">セクション (' + plan + 'の開始 - 終了)</div><div>' + esc(sec.name) + ' (' + mmss(secStart) + ' - ' + mmss(nextStart) + ')</div>';
+      if (pinfoHTML !== lastPinfo) { lastPinfo = pinfoHTML; document.getElementById('pinfo').innerHTML = pinfoHTML; }   /* redrawn only on a change */
     }
     var ov = document.getElementById('overview');
     if (ov.classList.contains('on')) markOverview();
@@ -3527,6 +3550,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     var a = jump ? '移動先: ' + jump : '';
     h.textContent = a;                 /* autoplay is shown in the presenter window only */
     h.classList.toggle('on', !!a);
+    root.classList.toggle('auto-on', !!auto);   /* the pause hint in the DRAFT badge */
   }
   function clearJump() {
     jump = '';
@@ -3537,7 +3561,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
      ended, whichever is later; a step with no audio waits data-auto seconds
      (default 6), and at least as long as the animation.  Any move, by key or click, starts the
      audio of the step moved to; the last slide's last step ends it.
-     Sound (s): the same audio on every move, but the keys move on.
+     Voice (v): the same audio on every move, but the keys move on.
      Audio plays in one window only: turning a mode on here turns both off
      in the other window.  On a new slide the audio starts SLIDE_DELAY ms
      late, after the fade, so the eye arrives first. */
@@ -3595,8 +3619,11 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     if (Deck.cur >= lastMain && Deck.step === stepsOf(slides[Deck.cur])) { toggleAuto(); return; }
     next();
   }
-  function sendAudio() { send({ type: 'audio', auto: !!auto, sound: !!sound, paused: !!paused }); }
-  /* Pause (p): stops the audio where it is, and autoplay with it; p again goes
+  function sendAudio() {
+    send({ type: 'audio', auto: !!auto, sound: !!sound, paused: !!paused });
+    root.classList.toggle('auto-held', !!(auto && paused));   /* the badge says Space for resume */
+  }
+  /* Pause (Space): stops the audio where it is, and autoplay with it; Space again goes
      on from there.  A move by key or click also goes on, with the step moved
      to.  Works from either window: the one that plays the audio pauses. */
   function togglePause() {
@@ -3607,7 +3634,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     paused = paused ? 0 : 1;
     if (paused) {
       if (autoTimer) { clearTimeout(autoTimer); autoTimer = 0; }
-      if (startTimer) { clearTimeout(startTimer); startTimer = 0; }   /* p again starts it */
+      if (startTimer) { clearTimeout(startTimer); startTimer = 0; }   /* Space again starts it */
       if (autoAudio) autoAudio.pause();
     } else if (autoAudio) {
       var pr = autoAudio.play();
@@ -3638,7 +3665,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   }
   /* letter keys by their place on the keyboard, so they work with any input
      source (Korean 2-set gives e.key '\u3141' for a, or 'Process' while composing) */
-  var LETTER_CODE = { KeyA: 'a', KeyS: 's', KeyP: 'p', KeyT: 't', KeyW: 'w', KeyH: 'h' };
+  var LETTER_CODE = { KeyA: 'a', KeyV: 'v', KeyT: 't', KeyP: 'p', KeyH: 'h' };
   function onKey(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key;
@@ -3652,11 +3679,11 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     }
     if (PRESENTER && !t0 && k !== 'h' && k !== 'H') t0 = Date.now();
     /* overview open: Left / Right the slide beside, Up / Down the row above or
-       below, Home / End, Enter or Space goes there; any other key works as usual */
+       below, Home / End, Enter goes there; any other key works as usual */
     var ov = document.getElementById('overview'), ovOn = ov.classList.contains('on');
     var ovStep = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -ovCols, ArrowDown: ovCols };
-    if (ovOn && !jump && /^(Arrow(Up|Down|Left|Right)|Home|End|Enter| )$/.test(k)) {
-      if (k === 'Enter' || k === ' ') { var to = ovSel; showOverview(false); go(to, 1); }
+    if (ovOn && !jump && /^(Arrow(Up|Down|Left|Right)|Home|End|Enter)$/.test(k)) {
+      if (k === 'Enter') { var to = ovSel; showOverview(false); go(to, 1); }
       else {
         var n = k === 'Home' ? 0 : k === 'End' ? lastMain : ovSel + ovStep[k];
         if (n >= 0 && n <= lastMain) { ovSel = n; markOverview(); }
@@ -3664,40 +3691,24 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       e.preventDefault();
       return;
     }
-    if (/^[0-9]$/.test(k)) {
-      jump += k;
-      if (jumpTimer) clearTimeout(jumpTimer);
-      jumpTimer = setTimeout(function () { clearJump(); hud(); }, JUMP_MS);
-      hud();
-      return;
-    }
-    if (k === 'Enter' && jump) {
-      var id = 's' + (jump.length < 2 ? '0' : '') + jump;
-      var i = indexOfId(id);
-      clearJump(); hud();
-      if (i >= 0) go(i, 1);
-      e.preventDefault();
-      return;
-    }
-    /* any other key drops a pending number, so a stray digit cannot turn a later Enter into a jump */
-    if (jump && k !== 'Shift') { clearJump(); hud(); }
     switch (k) {
-      case ' ': if (e.shiftKey) prev(); else next(); break;
-      case 'ArrowRight': case 'PageDown': case 'Enter': next(); break;
-      case 'ArrowLeft': case 'PageUp': case 'Backspace': prev(); break;
+      case ' ': togglePause(); break;   /* pause / resume the audio, in either window; never a move */
+      case 'ArrowRight': case 'Enter': next(); break;
+      case 'ArrowLeft': case 'Backspace': prev(); break;
+      case 'PageDown': if (Deck.cur < slides.length - 1) go(Deck.cur + 1, 1, { animate: true }); break;   /* a whole slide */
+      case 'PageUp': if (Deck.cur > 0) go(Deck.cur - 1, 1); break;
       case 'Home': go(0, 1); break;
       case 'End': go(lastMain, stepsOf(slides[lastMain])); break;
       case 'ArrowDown': if (!PRESENTER) showNotesView(!NVIEW); break;
-      case 'w': case 'W': if (!PRESENTER) openPresenter(); break;
+      case 'p': case 'P': if (!PRESENTER) openPresenter(); break;
       case 'h': case 'H': showHelp(true); break;
       case 'ArrowUp': showOverview(true); break;
       case 'a': case 'A': toggleAuto(); break;
-      case 's': case 'S': toggleSound(); break;
-      case 'p': case 'P': togglePause(); break;
+      case 'v': case 'V': toggleSound(); break;   /* voice: the audio of each step, the keys move on */
       case 't': case 'T':
         /* reset the clock; the audio of the current step starts again with it,
            in whichever window plays it.  While paused both stand at the start:
-           the clock at 00:00, the audio at the step's beginning, until p */
+           the clock at 00:00, the audio at the step's beginning, until Space */
         if (PRESENTER) {
           t0 = (paused || pauseThere) ? 0 : Date.now();
           pauseAt = 0;
@@ -3719,17 +3730,17 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   /* ----- help (h): the keys by mode; any key or click closes it ----- */
   /* [x] is a key, drawn as a box; arrows by name ([Left] ...) */
   var HELP = [
-    ['スライド', [['[Right] [Space] [クリック]', '次へ'],
-               ['[Left] [右クリック]', '前へ'],
+    ['スライド', [['[Right] [クリック]', '次のスライド'],
+               ['[Left] [右クリック]', '前のスライド'],
+               ['[PgUp] [PgDn]', '前 / 次のスライド'],
                ['[Home] [End]', '最初 / 最後のスライド'],
-               ['番号 [Enter]', 'そのスライドへ'],
                ['[Up]', '一覧'],
                ['[Down]', 'ノート表示'],
-               ['[w]', '発表者ウィンドウ'],
+               ['[p]', '発表者ウィンドウ'],
                ['[h]', 'ヘルプ'],
                ['[Esc]', '自動再生を停止']]],
-    ['音声', [['[a]', '自動再生 オン / オフ'], ['[s]', '音声 オン / オフ'],   /* one row across both columns */
-               ['[p]', '一時停止 / 再開'], ['[t]', '時計とステップをリセット (発表者)']]],
+    ['音声', [['[a]', '自動再生 オン / オフ'], ['[v]', '音声 オン / オフ'],   /* one row across both columns */
+               ['[Space]', '一時停止 / 再開'], ['[t]', '時計とステップをリセット (発表者)']]],
     ['一覧', [['[Left] [Right] [Up] [Down]', '選ぶ'],
                ['[Enter] [クリック]', 'そのスライドへ'],
                ['[Esc]', '閉じる']]],
@@ -3759,9 +3770,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       }).join('') + '</table>'; };
       hp.innerHTML = '<div class="cols">' + col([HELP[0]]) + col(HELP.slice(2)) +
         '<h3 class="span">' + esc(audio[0]) + '</h3>' + rows(audio[1].slice(0, 2)) + rows(audio[1].slice(2)) + '</div>' +
-        '<div class="hfoot">どのキーかクリックで、このヘルプを閉じます。文字キーはどの入力ソースでも使えます。</div>';
-      hp.addEventListener('click', function (ev) { ev.stopPropagation(); showHelp(false); });
-      hp.addEventListener('contextmenu', function (ev) { ev.preventDefault(); ev.stopPropagation(); showHelp(false); });
+        '<div class="hfoot">どのキーか、外側のクリックで、このヘルプを閉じます。文字キーはどの入力ソースでも使えます。</div>';
+      /* a click inside the box keeps it open (and goes nowhere else) */
+      hp.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      hp.addEventListener('contextmenu', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
     }
     hp.classList.toggle('on', !!on);
   }
@@ -6287,6 +6299,41 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   if (PRESENTER) send({ type: 'hello' });
   window.addEventListener('resize', function () { layout(); buildOverview(); });
   window.addEventListener('keydown', onKey);
+  /* help open: a click (or right click) outside the box only closes it; it goes to
+     nothing else first (no link, button, hint or move), so it is caught early */
+  ['click', 'contextmenu'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var hp = document.getElementById('help');
+      if (!hp.classList.contains('on') || hp.contains(e.target)) return;
+      if (PRESENTER && document.getElementById('pinfo').contains(e.target)) return;   /* acted on at pointerdown */
+      e.preventDefault();
+      e.stopPropagation();
+      showHelp(false);
+    }, true);
+  });
+  /* presenter: a press on a mode or a key in the clock panel acts as that key.  On
+     pointerdown: the panel is redrawn every second, and a click could land on a
+     replaced element.  The click that follows goes nowhere (no move). */
+  if (PRESENTER) {
+    var pi = document.getElementById('pinfo');
+    pi.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      if (document.getElementById('help').classList.contains('on')) { showHelp(false); return; }
+      var t = e.target.closest && e.target.closest('[data-k]');
+      if (t) press(t.getAttribute('data-k'));
+    });
+    pi.addEventListener('click', function (e) { e.stopPropagation(); });
+  }
+  /* the cover's Auto play button: sound on, then autoplay from here (the button hides while it runs);
+     blurred at once, so Space goes to the keys and not to the button again */
+  Array.prototype.forEach.call(document.querySelectorAll('.pgc-play'), function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      b.blur();
+      if (!sound) toggleSound();
+      if (!auto) toggleAuto();
+    });
+  });
   /* presenter: the mouse wheel anywhere scrolls the notes, nothing else */
   if (PRESENTER) window.addEventListener('wheel', function (e) {
     if (document.getElementById('overview').classList.contains('on')) return;
@@ -6427,6 +6474,12 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   table.dt td { padding-top: 10px !important; }
   /* the notes boxes clip: room for the readings of their first line */
   html.notes .ntext, #nview .ntext, #notes-panel .notes-body { padding-top: 10px !important; }
+  /* the cover has no readings (ruby.js skips it): its own line height, and a
+     smaller title, as three lines of Japanese are tall */
+  .pgcover h1 { font-size: 50px; line-height: 1.16 !important; }
+  .pgcover h1 * { line-height: inherit !important; }
+  .pgcover .pgc-sub { font-size: 27px; margin-top: 16px; }
+  .pgcover :is(p, dt, dd, span, small) { line-height: 1.3 !important; }
 </style>
 <script>
 var RUBY_WORDS = {"14日": [["14"], ["日", "か"]], "2日": [["2"], ["日", "か"]], "2本": [["2"], ["本", "ほん"]], "mem外": [["mem"], ["外", "がい"]], "か所": [["か"], ["所", "しょ"]], "たどり着い": [["たどり"], ["着", "つ"], ["い"]], "たどり着く": [["たどり"], ["着", "つ"], ["く"]], "で済み": [["で"], ["済", "す"], ["み"]], "の上に": [["の"], ["上", "うえ"], ["に"]], "の値": [["の"], ["値", "あたい"]], "の値段": [["の"], ["値段", "ねだん"]], "の数が": [["の"], ["数", "かず"], ["が"]], "の数と": [["の"], ["数", "かず"], ["と"]], "の数は": [["の"], ["数", "かず"], ["は"]], "は行": [["は"], ["行", "ぎょう"]], "ジャンプ後": [["ジャンプ"], ["後", "ご"]], "バッファ外": [["バッファ"], ["外", "がい"]], "ファイル上": [["ファイル"], ["上", "じょう"]], "ホールド中": [["ホールド"], ["中", "ちゅう"]], "メモリ上": [["メモリ"], ["上", "じょう"]], "ラウンド間": [["ラウンド"], ["間", "かん"]], "一": [["一", "いち"]], "一切": [["一切", "いっさい"]], "一巡": [["一巡", "いちじゅん"]], "一時": [["一時", "いちじ"]], "一番": [["一番", "いちばん"]], "一瞬": [["一瞬", "いっしゅん"]], "一緒": [["一緒", "いっしょ"]], "一致": [["一致", "いっち"]], "一覧": [["一覧", "いちらん"]], "一部": [["一部", "いちぶ"]], "万": [["万", "まん"]], "上": [["上", "じょう"]], "上がり": [["上", "あ"], ["がり"]], "上の": [["上", "うえ"], ["の"]], "上下": [["上下", "じょうげ"]], "上回る": [["上回", "うわまわ"], ["る"]], "上限": [["上限", "じょうげん"]], "下": [["下", "した"]], "下がり": [["下", "さ"], ["がり"]], "下げ": [["下", "さ"], ["げ"]], "下げ幅": [["下", "さ"], ["げ"], ["幅", "はば"]], "下回っ": [["下回", "したまわ"], ["っ"]], "下回る": [["下回", "したまわ"], ["る"]], "下限": [["下限", "かげん"]], "不": [["不", "ふ"]], "不要": [["不要", "ふよう"]], "与え": [["与", "あた"], ["え"]], "与える": [["与", "あた"], ["える"]], "両側": [["両側", "りょうがわ"]], "並び": [["並", "なら"], ["び"]], "並ん": [["並", "なら"], ["ん"]], "中": [["中", "なか"]], "中央": [["中央", "ちゅうおう"]], "主張": [["主張", "しゅちょう"]], "予定": [["予定", "よてい"]], "予想": [["予想", "よそう"]], "予算": [["予算", "よさん"]], "予算外": [["予算", "よさん"], ["外", "がい"]], "事実": [["事実", "じじつ"]], "事後": [["事後", "じご"]], "互い": [["互", "たが"], ["い"]], "交互": [["交互", "こうご"]], "交代": [["交代", "こうたい"]], "今": [["今", "いま"]], "今回": [["今回", "こんかい"]], "今度": [["今度", "こんど"]], "仕組み": [["仕組", "しく"], ["み"]], "他": [["他", "ほか"]], "付い": [["付", "つ"], ["い"]], "付き": [["付", "つ"], ["き"]], "付け": [["付", "つ"], ["け"]], "代わり": [["代", "か"], ["わり"]], "以上": [["以上", "いじょう"]], "以下": [["以下", "いか"]], "以内": [["以内", "いない"]], "以前": [["以前", "いぜん"]], "以外": [["以外", "いがい"]], "以後": [["以後", "いご"]], "以来": [["以来", "いらい"]], "件": [["件", "けん"]], "件数": [["件数", "けんすう"]], "任せ": [["任", "まか"], ["せ"]], "任せる": [["任", "まか"], ["せる"]], "任意": [["任意", "にんい"]], "休止": [["休止", "きゅうし"]], "休止中": [["休止中", "きゅうしちゅう"]], "伸び": [["伸", "の"], ["び"]], "位置": [["位置", "いち"]], "低い": [["低", "ひく"], ["い"]], "低下": [["低下", "ていか"]], "何": [["何", "なん"]], "何か": [["何", "なに"], ["か"]], "何も": [["何", "なに"], ["も"]], "何より": [["何", "なに"], ["より"]], "余分": [["余分", "よぶん"]], "余地": [["余地", "よち"]], "作ら": [["作", "つく"], ["ら"]], "作り": [["作", "つく"], ["り"]], "作る": [["作", "つく"], ["る"]], "使い": [["使", "つか"], ["い"]], "使う": [["使", "つか"], ["う"]], "使え": [["使", "つか"], ["え"]], "使える": [["使", "つか"], ["える"]], "使っ": [["使", "つか"], ["っ"]], "使わ": [["使", "つか"], ["わ"]], "使用": [["使用", "しよう"]], "例外": [["例外", "れいがい"]], "依然": [["依然", "いぜん"]], "保持": [["保持", "ほじ"]], "修正": [["修正", "しゅうせい"]], "個": [["個", "こ"]], "倍": [["倍", "ばい"]], "値": [["値", "ち"]], "値段": [["値段", "ねだん"]], "停止": [["停止", "ていし"]], "側": [["側", "がわ"]], "偶数": [["偶数", "ぐうすう"]], "備考": [["備考", "びこう"]], "働き": [["働", "はたら"], ["き"]], "優先": [["優先", "ゆうせん"]], "元": [["元", "もと"]], "先": [["先", "さき"]], "先ほど": [["先", "さき"], ["ほど"]], "先頭": [["先頭", "せんとう"]], "入っ": [["入", "はい"], ["っ"]], "入り": [["入", "はい"], ["り"]], "入る": [["入", "はい"], ["る"]], "入れ": [["入", "い"], ["れ"]], "入れる": [["入", "い"], ["れる"]], "入力": [["入力", "にゅうりょく"]], "全": [["全", "ぜん"]], "全体": [["全体", "ぜんたい"]], "全部": [["全部", "ぜんぶ"]], "共有": [["共有", "きょうゆう"]], "共通": [["共通", "きょうつう"]], "具合": [["具合", "ぐあい"]], "内": [["内", "ない"]], "内側": [["内側", "うちがわ"]], "内容": [["内容", "ないよう"]], "再": [["再", "さい"]], "再び": [["再", "ふたた"], ["び"]], "再現": [["再現", "さいげん"]], "再生": [["再生", "さいせい"]], "再開": [["再開", "さいかい"]], "冒頭": [["冒頭", "ぼうとう"]], "処理": [["処理", "しょり"]], "出": [["出", "で"]], "出どころ": [["出", "で"], ["どころ"]], "出典": [["出典", "しゅってん"]], "出力": [["出力", "しゅつりょく"]], "出発": [["出発", "しゅっぱつ"]], "分": [["分", "ぶん"]], "分かっ": [["分", "わ"], ["かっ"]], "分かれ": [["分", "わ"], ["かれ"]], "分散": [["分散", "ぶんさん"]], "分析": [["分析", "ぶんせき"]], "切り戻し": [["切", "き"], ["り"], ["戻", "もど"], ["し"]], "切り捨て": [["切", "き"], ["り"], ["捨", "す"], ["て"]], "切り替え": [["切", "き"], ["り"], ["替", "か"], ["え"]], "切り替える": [["切", "き"], ["り"], ["替", "か"], ["える"]], "切り詰め": [["切", "き"], ["り"], ["詰", "つ"], ["め"]], "切り詰め後": [["切", "き"], ["り"], ["詰", "つ"], ["め"], ["後", "ご"]], "列": [["列", "れつ"]], "初めて": [["初", "はじ"], ["めて"]], "初回": [["初回", "しょかい"]], "判定": [["判定", "はんてい"]], "別": [["別", "べつ"]], "別々": [["別々", "べつべつ"]], "利用": [["利用", "りよう"]], "削除": [["削除", "さくじょ"]], "前": [["前", "まえ"]], "前向き": [["前向", "まえむ"], ["き"]], "前後": [["前後", "ぜんご"]], "前提": [["前提", "ぜんてい"]], "前方": [["前方", "ぜんぽう"]], "割っ": [["割", "わ"], ["っ"]], "力": [["力", "ちから"]], "加え": [["加", "くわ"], ["え"]], "劣化": [["劣化", "れっか"]], "効い": [["効", "き"], ["い"]], "効果": [["効果", "こうか"]], "動い": [["動", "うご"], ["い"]], "動か": [["動", "うご"], ["か"]], "動かし": [["動", "うご"], ["かし"]], "動き": [["動", "うご"], ["き"]], "動く": [["動", "うご"], ["く"]], "動作": [["動作", "どうさ"]], "勝ち": [["勝", "か"], ["ち"]], "化": [["化", "か"]], "十分": [["十分", "じゅうぶん"]], "午後": [["午後", "ごご"]], "半分": [["半分", "はんぶん"]], "半減": [["半減", "はんげん"]], "単独": [["単独", "たんどく"]], "単純": [["単純", "たんじゅん"]], "印": [["印", "しるし"]], "原因": [["原因", "げんいん"]], "反復": [["反復", "はんぷく"]], "収まら": [["収", "おさ"], ["まら"]], "収まり": [["収", "おさ"], ["まり"]], "収まる": [["収", "おさ"], ["まる"]], "取り出さ": [["取", "と"], ["り"], ["出", "だ"], ["さ"]], "取り出し": [["取", "と"], ["り"], ["出", "だ"], ["し"]], "取り出す": [["取", "と"], ["り"], ["出", "だ"], ["す"]], "取り除か": [["取", "と"], ["り"], ["除", "のぞ"], ["か"]], "取り除き": [["取", "と"], ["り"], ["除", "のぞ"], ["き"]], "取り除く": [["取", "と"], ["り"], ["除", "のぞ"], ["く"]], "取り除け": [["取", "と"], ["り"], ["除", "のぞ"], ["け"]], "取る": [["取", "と"], ["る"]], "受け入れ": [["受", "う"], ["け"], ["入", "い"], ["れ"]], "古い": [["古", "ふる"], ["い"]], "古く": [["古", "ふる"], ["く"]], "可能": [["可能", "かのう"]], "台": [["台", "だい"]], "台本": [["台本", "だいほん"]], "右": [["右", "みぎ"]], "右上": [["右上", "みぎうえ"]], "右側": [["右側", "みぎがわ"]], "各": [["各", "かく"]], "各線": [["各線", "かくせん"]], "各自": [["各自", "かくじ"]], "各行": [["各行", "かくぎょう"]], "合成": [["合成", "ごうせい"]], "合計": [["合計", "ごうけい"]], "同じ": [["同", "おな"], ["じ"]], "同じく": [["同", "おな"], ["じく"]], "同数": [["同数", "どうすう"]], "同時": [["同時", "どうじ"]], "同様": [["同様", "どうよう"]], "同点": [["同点", "どうてん"]], "名指し": [["名指", "なざ"], ["し"]], "含ま": [["含", "ふく"], ["ま"]], "吹き出し": [["吹", "ふ"], ["き"], ["出", "だ"], ["し"]], "周": [["周", "しゅう"]], "周り": [["周", "まわ"], ["り"]], "呼び出し": [["呼", "よ"], ["び"], ["出", "だ"], ["し"]], "呼ぶ": [["呼", "よ"], ["ぶ"]], "唯一": [["唯一", "ゆいいつ"]], "問い": [["問", "と"], ["い"]], "問う": [["問", "と"], ["う"]], "問題": [["問題", "もんだい"]], "器": [["器", "き"]], "回": [["回", "かい"]], "回帰": [["回帰", "かいき"]], "回数": [["回数", "かいすう"]], "回答": [["回答", "かいとう"]], "回避": [["回避", "かいひ"]], "囲ま": [["囲", "かこ"], ["ま"]], "図": [["図", "ず"]], "固定": [["固定", "こてい"]], "土台": [["土台", "どだい"]], "地図": [["地図", "ちず"]], "埋まっ": [["埋", "う"], ["まっ"]], "埋まり": [["埋", "う"], ["まり"]], "埋め": [["埋", "う"], ["め"]], "埋める": [["埋", "う"], ["める"]], "基": [["基", "もと"]], "基準": [["基準", "きじゅん"]], "場": [["場", "ば"]], "場合": [["場合", "ばあい"]], "場所": [["場所", "ばしょ"]], "境界": [["境界", "きょうかい"]], "増": [["増", "ぞう"]], "増え": [["増", "ふ"], ["え"]], "増える": [["増", "ふ"], ["える"]], "増やせ": [["増", "ふ"], ["やせ"]], "変え": [["変", "か"], ["え"]], "変える": [["変", "か"], ["える"]], "変わっ": [["変", "か"], ["わっ"]], "変わら": [["変", "か"], ["わら"]], "変わり": [["変", "か"], ["わり"]], "変わる": [["変", "か"], ["わる"]], "変化": [["変化", "へんか"]], "変化後": [["変化", "へんか"], ["後", "ご"]], "変更": [["変更", "へんこう"]], "外": [["外", "そと"]], "外せる": [["外", "はず"], ["せる"]], "外側": [["外側", "そとがわ"]], "多い": [["多", "おお"], ["い"]], "多く": [["多", "おお"], ["く"]], "多数": [["多数", "たすう"]], "大き": [["大", "おお"], ["き"]], "大きい": [["大", "おお"], ["きい"]], "大きく": [["大", "おお"], ["きく"]], "大きな": [["大", "おお"], ["きな"]], "大半": [["大半", "たいはん"]], "失敗": [["失敗", "しっぱい"]], "奇妙": [["奇妙", "きみょう"]], "奪い合い": [["奪", "うば"], ["い"], ["合", "あ"], ["い"]], "奪い合う": [["奪", "うば"], ["い"], ["合", "あ"], ["う"]], "始まり": [["始", "はじ"], ["まり"]], "始まる": [["始", "はじ"], ["まる"]], "始め": [["始", "はじ"], ["め"]], "始める": [["始", "はじ"], ["める"]], "始末": [["始末", "しまつ"]], "姿": [["姿", "すがた"]], "存在": [["存在", "そんざい"]], "守る": [["守", "まも"], ["る"]], "安い": [["安", "やす"], ["い"]], "安く": [["安", "やす"], ["く"]], "完全": [["完全", "かんぜん"]], "実": [["実", "じつ"]], "実行": [["実行", "じっこう"]], "実質": [["実質", "じっしつ"]], "実際": [["実際", "じっさい"]], "対": [["対", "たい"]], "対し": [["対", "たい"], ["し"]], "対する": [["対", "たい"], ["する"]], "対応": [["対応", "たいおう"]], "対数": [["対数", "たいすう"]], "対照": [["対照", "たいしょう"]], "対象": [["対象", "たいしょう"]], "専用": [["専用", "せんよう"]], "尋ね": [["尋", "たず"], ["ね"]], "導入": [["導入", "どうにゅう"]], "小さ": [["小", "ちい"], ["さ"]], "小さい": [["小", "ちい"], ["さい"]], "小さな": [["小", "ちい"], ["さな"]], "少し": [["少", "すこ"], ["し"]], "少ない": [["少", "すく"], ["ない"]], "少なく": [["少", "すく"], ["なく"]], "少数": [["少数", "しょうすう"]], "尽きる": [["尽", "つ"], ["きる"]], "届い": [["届", "とど"], ["い"]], "届か": [["届", "とど"], ["か"]], "届き": [["届", "とど"], ["き"]], "届く": [["届", "とど"], ["く"]], "層": [["層", "そう"]], "左": [["左", "ひだり"]], "差": [["差", "さ"]], "帯": [["帯", "おび"]], "常": [["常", "つね"]], "幅": [["幅", "はば"]], "平ら": [["平", "ひら"], ["ら"]], "年": [["年", "ねん"]], "広い": [["広", "ひろ"], ["い"]], "度": [["度", "ど"]], "廃止": [["廃止", "はいし"]], "引き": [["引", "ひ"], ["き"]], "引き継ぎ": [["引", "ひ"], ["き"], ["継", "つ"], ["ぎ"]], "引く": [["引", "ひ"], ["く"]], "引け": [["引", "ひ"], ["け"]], "彼": [["彼", "かれ"]], "往復": [["往復", "おうふく"]], "後": [["後", "あと"]], "後ろ": [["後", "うし"], ["ろ"]], "後ろ向き": [["後", "うし"], ["ろ"], ["向", "む"], ["き"]], "後尾": [["後尾", "こうび"]], "後方": [["後方", "こうほう"]], "後続": [["後続", "こうぞく"]], "後退": [["後退", "こうたい"]], "必要": [["必要", "ひつよう"]], "応じ": [["応", "おう"], ["じ"]], "性": [["性", "せい"]], "性能": [["性能", "せいのう"]], "意味": [["意味", "いみ"]], "感謝": [["感謝", "かんしゃ"]], "戻し": [["戻", "もど"], ["し"]], "戻っ": [["戻", "もど"], ["っ"]], "戻り": [["戻", "もど"], ["り"]], "戻る": [["戻", "もど"], ["る"]], "手がかり": [["手", "て"], ["がかり"]], "手前": [["手前", "てまえ"]], "押し進め": [["押", "お"], ["し"], ["進", "すす"], ["め"]], "押下": [["押下", "おうか"]], "拒否": [["拒否", "きょひ"]], "拡張": [["拡張", "かくちょう"]], "持た": [["持", "も"], ["た"]], "持ち": [["持", "も"], ["ち"]], "持っ": [["持", "も"], ["っ"]], "持つ": [["持", "も"], ["つ"]], "持て": [["持", "も"], ["て"]], "持てる数": [["持", "も"], ["てる"], ["数", "かず"]], "指し": [["指", "さ"], ["し"]], "指し示す": [["指", "さ"], ["し"], ["示", "しめ"], ["す"]], "指す": [["指", "さ"], ["す"]], "捕捉": [["捕捉", "ほそく"]], "捨て": [["捨", "す"], ["て"]], "捨てる": [["捨", "す"], ["てる"]], "探す": [["探", "さが"], ["す"]], "探索": [["探索", "たんさく"]], "揃え": [["揃", "そろ"], ["え"]], "揃わ": [["揃", "そろ"], ["わ"]], "描か": [["描", "えが"], ["か"]], "揺れ": [["揺", "ゆ"], ["れ"]], "揺れる": [["揺", "ゆ"], ["れる"]], "操作": [["操作", "そうさ"]], "改善": [["改善", "かいぜん"]], "教え": [["教", "おし"], ["え"]], "教訓": [["教訓", "きょうくん"]], "数": [["数", "すう"]], "数え": [["数", "かぞ"], ["え"]], "数える": [["数", "かぞ"], ["える"]], "数値": [["数値", "すうち"]], "数字": [["数字", "すうじ"]], "数：": [["数", "かず"], ["："]], "文字": [["文字", "もじ"]], "新": [["新", "しん"]], "新しい": [["新", "あたら"], ["しい"]], "新規": [["新規", "しんき"]], "方": [["方", "ほう"]], "方法": [["方法", "ほうほう"]], "既に": [["既", "すで"], ["に"]], "既知": [["既知", "きち"]], "日": [["日", "にち"]], "旧": [["旧", "きゅう"]], "早く": [["早", "はや"], ["く"]], "早送り": [["早送", "はやおく"], ["り"]], "時": [["時", "じ"]], "時点": [["時点", "じてん"]], "時計": [["時計", "とけい"]], "時間": [["時間", "じかん"]], "曲がり": [["曲", "ま"], ["がり"]], "曲がり方": [["曲", "ま"], ["がり"], ["方", "かた"]], "曲がる": [["曲", "ま"], ["がる"]], "曲げる": [["曲", "ま"], ["げる"]], "書": [["書", "しょ"]], "書い": [["書", "か"], ["い"]], "書か": [["書", "か"], ["か"]], "書き": [["書", "か"], ["き"]], "書き出さ": [["書", "か"], ["き"], ["出", "だ"], ["さ"]], "書き出し": [["書", "か"], ["き"], ["出", "だ"], ["し"]], "書き出す": [["書", "か"], ["き"], ["出", "だ"], ["す"]], "書き込ま": [["書", "か"], ["き"], ["込", "こ"], ["ま"]], "書き込み": [["書", "か"], ["き"], ["込", "こ"], ["み"]], "書き込む": [["書", "か"], ["き"], ["込", "こ"], ["む"]], "書き込ん": [["書", "か"], ["き"], ["込", "こ"], ["ん"]], "書く": [["書", "か"], ["く"]], "最も": [["最", "もっと"], ["も"]], "最初": [["最初", "さいしょ"]], "最大": [["最大", "さいだい"]], "最安": [["最安", "さいやす"]], "最寄り": [["最寄", "もよ"], ["り"]], "最後": [["最後", "さいご"]], "最終": [["最終", "さいしゅう"]], "月": [["月", "がつ"]], "有意": [["有意", "ゆうい"]], "有無": [["有無", "うむ"]], "未": [["未", "み"]], "未定": [["未定", "みてい"]], "未満": [["未満", "みまん"]], "末尾": [["末尾", "まつび"]], "本": [["本", "ぽん"]], "本体": [["本体", "ほんたい"]], "本当": [["本当", "ほんとう"]], "本文": [["本文", "ほんぶん"]], "本物": [["本物", "ほんもの"]], "来": [["来", "き"]], "枚": [["枚", "まい"]], "枠": [["枠", "わく"]], "根拠": [["根拠", "こんきょ"]], "桁違い": [["桁違", "けたちが"], ["い"]], "検出": [["検出", "けんしゅつ"]], "検証": [["検証", "けんしょう"]], "模式": [["模式", "もしき"]], "欠け": [["欠", "か"], ["け"]], "次": [["次", "つぎ"]], "次々": [["次々", "つぎつぎ"]], "止まっ": [["止", "と"], ["まっ"]], "止まり": [["止", "と"], ["まり"]], "止まる": [["止", "と"], ["まる"]], "正し": [["正", "ただ"], ["し"]], "正確": [["正確", "せいかく"]], "歩": [["歩", "ほ"]], "歩い": [["歩", "ある"], ["い"]], "歩か": [["歩", "ある"], ["か"]], "歩き": [["歩", "ある"], ["き"]], "歩く": [["歩", "ある"], ["く"]], "歴史": [["歴史", "れきし"]], "残さ": [["残", "のこ"], ["さ"]], "残し": [["残", "のこ"], ["し"]], "残す": [["残", "のこ"], ["す"]], "残っ": [["残", "のこ"], ["っ"]], "残り": [["残", "のこ"], ["り"]], "残る": [["残", "のこ"], ["る"]], "段": [["段", "だん"]], "段階": [["段階", "だんかい"]], "毎": [["毎", "まい"]], "毎秒": [["毎秒", "まいびょう"]], "比": [["比", "ひ"]], "比べ": [["比", "くら"], ["べ"]], "比率": [["比率", "ひりつ"]], "比較": [["比較", "ひかく"]], "求め": [["求", "もと"], ["め"]], "決して": [["決", "けっ"], ["して"]], "決まる": [["決", "き"], ["まる"]], "決め": [["決", "き"], ["め"]], "決める": [["決", "き"], ["める"]], "注意": [["注意", "ちゅうい"]], "注記": [["注記", "ちゅうき"]], "消え": [["消", "き"], ["え"]], "消える": [["消", "き"], ["える"]], "消去": [["消去", "しょうきょ"]], "消費": [["消費", "しょうひ"]], "深い": [["深", "ふか"], ["い"]], "深く": [["深", "ふか"], ["く"]], "済み": [["済", "ず"], ["み"]], "減っ": [["減", "へ"], ["っ"]], "減らし": [["減", "へ"], ["らし"]], "減らす": [["減", "へ"], ["らす"]], "減り": [["減", "へ"], ["り"]], "減る": [["減", "へ"], ["る"]], "渡し": [["渡", "わた"], ["し"]], "測ら": [["測", "はか"], ["ら"]], "測り": [["測", "はか"], ["り"]], "測る": [["測", "はか"], ["る"]], "測定": [["測定", "そくてい"]], "満たさ": [["満", "み"], ["たさ"]], "満ちる": [["満", "み"], ["ちる"]], "満杯": [["満杯", "まんぱい"]], "源": [["源", "みなもと"]], "灰色": [["灰色", "はいいろ"]], "点": [["点", "てん"]], "無": [["無", "む"]], "無駄": [["無駄", "むだ"]], "照らし合わせ": [["照", "て"], ["らし"], ["合", "あ"], ["わせ"]], "照合": [["照合", "しょうごう"]], "版": [["版", "ばん"]], "物差し": [["物差", "ものさ"], ["し"]], "特有": [["特有", "とくゆう"]], "状態": [["状態", "じょうたい"]], "現し": [["現", "あらわ"], ["し"]], "現れ": [["現", "あらわ"], ["れ"]], "現れる": [["現", "あらわ"], ["れる"]], "現在": [["現在", "げんざい"]], "理由": [["理由", "りゆう"]], "生き": [["生", "い"], ["き"]], "画": [["画", "が"]], "画面": [["画面", "がめん"]], "留まっ": [["留", "とど"], ["まっ"]], "留まる": [["留", "とど"], ["まる"]], "番号": [["番号", "ばんごう"]], "疑い": [["疑", "うたが"], ["い"]], "疑う": [["疑", "うたが"], ["う"]], "疑問": [["疑問", "ぎもん"]], "発揮": [["発揮", "はっき"]], "発表": [["発表", "はっぴょう"]], "登録": [["登録", "とうろく"]], "皆": [["皆", "みな"]], "目": [["目", "め"]], "目標": [["目標", "もくひょう"]], "目盛": [["目盛", "めもり"]], "目盛り": [["目盛", "めも"], ["り"]], "直さ": [["直", "なお"], ["さ"]], "直し": [["直", "なお"], ["し"]], "直す": [["直", "なお"], ["す"]], "直前": [["直前", "ちょくぜん"]], "直後": [["直後", "ちょくご"]], "直接": [["直接", "ちょくせつ"]], "直近": [["直近", "ちょっきん"]], "着き": [["着", "つ"], ["き"]], "着地": [["着地", "ちゃくち"]], "短い": [["短", "みじか"], ["い"]], "短く": [["短", "みじか"], ["く"]], "破線": [["破線", "はせん"]], "確かめ": [["確", "たし"], ["かめ"]], "確保": [["確保", "かくほ"]], "確認": [["確認", "かくにん"]], "示さ": [["示", "しめ"], ["さ"]], "示し": [["示", "しめ"], ["し"]], "示す": [["示", "しめ"], ["す"]], "示せ": [["示", "しめ"], ["せ"]], "私": [["私", "わたし"]], "秒": [["秒", "びょう"]], "移し": [["移", "うつ"], ["し"]], "移っ": [["移", "うつ"], ["っ"]], "移り": [["移", "うつ"], ["り"]], "移る": [["移", "うつ"], ["る"]], "移動": [["移動", "いどう"]], "種類": [["種類", "しゅるい"]], "穴": [["穴", "あな"]], "空": [["空", "から"]], "空い": [["空", "あ"], ["い"]], "空き": [["空", "あ"], ["き"]], "答え": [["答", "こた"], ["え"]], "答える": [["答", "こた"], ["える"]], "節": [["節", "せつ"]], "節約": [["節約", "せつやく"]], "範囲": [["範囲", "はんい"]], "約": [["約", "やく"]], "細い": [["細", "ほそ"], ["い"]], "終わり": [["終", "お"], ["わり"]], "終わる": [["終", "お"], ["わる"]], "終了": [["終了", "しゅうりょう"]], "組": [["組", "くみ"]], "経": [["経", "へ"]], "経時": [["経時", "けいじ"]], "経由": [["経由", "けいゆ"]], "経路": [["経路", "けいろ"]], "経過": [["経過", "けいか"]], "結合": [["結合", "けつごう"]], "結果": [["結果", "けっか"]], "続い": [["続", "つづ"], ["い"]], "続き": [["続", "つづ"], ["き"]], "続く": [["続", "つづ"], ["く"]], "続け": [["続", "つづ"], ["け"]], "続ける": [["続", "つづ"], ["ける"]], "網掛け": [["網掛", "あみか"], ["け"]], "線": [["線", "せん"]], "線形": [["線形", "せんけい"]], "締めくくり": [["締", "し"], ["めくくり"]], "縮小": [["縮小", "しゅくしょう"]], "繰り返さ": [["繰", "く"], ["り"], ["返", "かえ"], ["さ"]], "繰り返し": [["繰", "く"], ["り"], ["返", "かえ"], ["し"]], "繰り返す": [["繰", "く"], ["り"], ["返", "かえ"], ["す"]], "置い": [["置", "お"], ["い"]], "置き": [["置", "お"], ["き"]], "者": [["者", "しゃ"]], "聞き": [["聞", "き"], ["き"]], "自体": [["自体", "じたい"]], "自分": [["自分", "じぶん"]], "自動": [["自動", "じどう"]], "良い": [["良", "よ"], ["い"]], "英語": [["英語", "えいご"]], "草稿": [["草稿", "そうこう"]], "落ち": [["落", "お"], ["ち"]], "落ち込み": [["落", "お"], ["ち"], ["込", "こ"], ["み"]], "薄い": [["薄", "うす"], ["い"]], "行": [["行", "ぎょう"]], "行い": [["行", "おこな"], ["い"]], "行う": [["行", "おこな"], ["う"]], "行き来": [["行", "い"], ["き"], ["来", "き"]], "行く": [["行", "い"], ["く"]], "行っ": [["行", "い"], ["っ"]], "行へ": [["行", "ぎょう"], ["へ"]], "行数": [["行数", "ぎょうすう"]], "表": [["表", "ひょう"]], "表示": [["表示", "ひょうじ"]], "表示中": [["表示中", "ひょうじちゅう"]], "裏": [["裏", "うら"]], "複数": [["複数", "ふくすう"]], "要ら": [["要", "い"], ["ら"]], "覆い": [["覆", "おお"], ["い"]], "覆う": [["覆", "おお"], ["う"]], "見": [["見", "み"]], "見え": [["見", "み"], ["え"]], "見える": [["見", "み"], ["える"]], "見せ": [["見", "み"], ["せ"]], "見つかり": [["見", "み"], ["つかり"]], "見つかる": [["見", "み"], ["つかる"]], "見なす": [["見", "み"], ["なす"]], "見る": [["見", "み"], ["る"]], "見出し": [["見出", "みだ"], ["し"]], "見積もり": [["見積", "みつ"], ["もり"]], "覚え": [["覚", "おぼ"], ["え"]], "覚えた値": [["覚", "おぼ"], ["えた"], ["値", "あたい"]], "覚える": [["覚", "おぼ"], ["える"]], "観察": [["観察", "かんさつ"]], "解放": [["解放", "かいほう"]], "解除": [["解除", "かいじょ"]], "触れる": [["触", "ふ"], ["れる"]], "言う": [["言", "い"], ["う"]], "言える": [["言", "い"], ["える"]], "言語": [["言語", "げんご"]], "計上": [["計上", "けいじょう"]], "計時": [["計時", "けいじ"]], "計測": [["計測", "けいそく"]], "計測後": [["計測", "けいそく"], ["後", "ご"]], "計算": [["計算", "けいさん"]], "記憶": [["記憶", "きおく"]], "記録": [["記録", "きろく"]], "訪れ": [["訪", "おとず"], ["れ"]], "訪問": [["訪問", "ほうもん"]], "設定": [["設定", "せってい"]], "許す": [["許", "ゆる"], ["す"]], "許容": [["許容", "きょよう"]], "評価": [["評価", "ひょうか"]], "試し": [["試", "ため"], ["し"]], "詰め": [["詰", "つ"], ["め"]], "話す": [["話", "はな"], ["す"]], "誤っ": [["誤", "あやま"], ["っ"]], "説明": [["説明", "せつめい"]], "読ま": [["読", "よ"], ["ま"]], "読み": [["読", "よ"], ["み"]], "読み上げ": [["読", "よ"], ["み"], ["上", "あ"], ["げ"]], "読み取り": [["読", "よ"], ["み"], ["取", "と"], ["り"]], "読み手": [["読", "よ"], ["み"], ["手", "て"]], "読み書き": [["読", "よ"], ["み"], ["書", "か"], ["き"]], "読み直さ": [["読", "よ"], ["み"], ["直", "なお"], ["さ"]], "読み直し": [["読", "よ"], ["み"], ["直", "なお"], ["し"]], "読み直す": [["読", "よ"], ["み"], ["直", "なお"], ["す"]], "読み込ま": [["読", "よ"], ["み"], ["込", "こ"], ["ま"]], "読み込み": [["読", "よ"], ["み"], ["込", "こ"], ["み"]], "読み込む": [["読", "よ"], ["み"], ["込", "こ"], ["む"]], "読み進め": [["読", "よ"], ["み"], ["進", "すす"], ["め"]], "読み違え": [["読", "よ"], ["み"], ["違", "ちが"], ["え"]], "読む": [["読", "よ"], ["む"]], "読め": [["読", "よ"], ["め"]], "読める": [["読", "よ"], ["める"]], "読ん": [["読", "よ"], ["ん"]], "読取": [["読取", "よみとり"]], "読込": [["読込", "よみこみ"]], "誰": [["誰", "だれ"]], "論": [["論", "ろん"]], "論理": [["論理", "ろんり"]], "講演": [["講演", "こうえん"]], "負け": [["負", "ま"], ["け"]], "質問": [["質問", "しつもん"]], "走ら": [["走", "はし"], ["ら"]], "起き": [["起", "お"], ["き"]], "起きる": [["起", "お"], ["きる"]], "超え": [["超", "こ"], ["え"]], "超える": [["超", "こ"], ["える"]], "超過": [["超過", "ちょうか"]], "越え": [["越", "こ"], ["え"]], "足し": [["足", "た"], ["し"]], "足した数": [["足", "た"], ["した"], ["数", "かず"]], "足し合わせ": [["足", "た"], ["し"], ["合", "あ"], ["わせ"]], "足り": [["足", "た"], ["り"]], "足りる": [["足", "た"], ["りる"]], "距離": [["距離", "きょり"]], "跡": [["跡", "あと"]], "軸": [["軸", "じく"]], "輪郭": [["輪郭", "りんかく"]], "込": [["込", "こみ"]], "近い": [["近", "ちか"], ["い"]], "返し": [["返", "かえ"], ["し"]], "返す": [["返", "かえ"], ["す"]], "追い出さ": [["追", "お"], ["い"], ["出", "だ"], ["さ"]], "追い出す": [["追", "お"], ["い"], ["出", "だ"], ["す"]], "追う": [["追", "お"], ["う"]], "追加": [["追加", "ついか"]], "追記": [["追記", "ついき"]], "退役": [["退役", "たいえき"]], "送っ": [["送", "おく"], ["っ"]], "逆": [["逆", "ぎゃく"]], "途中": [["途中", "とちゅう"]], "通し": [["通", "とお"], ["し"]], "通り": [["通", "とお"], ["り"]], "通過": [["通過", "つうか"]], "速": [["速", "はや"]], "速い": [["速", "はや"], ["い"]], "速く": [["速", "はや"], ["く"]], "進み": [["進", "すす"], ["み"]], "遅い": [["遅", "おそ"], ["い"]], "遅く": [["遅", "おそ"], ["く"]], "過ぎ": [["過", "す"], ["ぎ"]], "過ぎる": [["過", "す"], ["ぎる"]], "達し": [["達", "たっ"], ["し"]], "違い": [["違", "ちが"], ["い"]], "違う": [["違", "ちが"], ["う"]], "遠く": [["遠", "とお"], ["く"]], "適用": [["適用", "てきよう"]], "適用後": [["適用", "てきよう"], ["後", "ご"]], "遷移": [["遷移", "せんい"]], "選ば": [["選", "えら"], ["ば"]], "選び": [["選", "えら"], ["び"]], "選ぶ": [["選", "えら"], ["ぶ"]], "避け": [["避", "さ"], ["け"]], "避ける": [["避", "さ"], ["ける"]], "部分": [["部分", "ぶぶん"]], "配列": [["配列", "はいれつ"]], "重なっ": [["重", "かさ"], ["なっ"]], "量": [["量", "りょう"]], "長": [["長", "なが"]], "長い": [["長", "なが"], ["い"]], "長く": [["長", "なが"], ["く"]], "閉じ": [["閉", "と"], ["じ"]], "閉じる": [["閉", "と"], ["じる"]], "開き": [["開", "ひら"], ["き"]], "開始": [["開始", "かいし"]], "間": [["間", "あいだ"]], "間引い": [["間引", "まび"], ["い"]], "間引か": [["間引", "まび"], ["か"]], "間引き": [["間引", "まび"], ["き"]], "間引く": [["間引", "まび"], ["く"]], "間隔": [["間隔", "かんかく"]], "関する": [["関", "かん"], ["する"]], "関係": [["関係", "かんけい"]], "関数": [["関数", "かんすう"]], "防ぐ": [["防", "ふせ"], ["ぐ"]], "限ら": [["限", "かぎ"], ["ら"]], "限界": [["限界", "げんかい"]], "除く": [["除", "のぞ"], ["く"]], "隙間": [["隙間", "すきま"]], "隠し": [["隠", "かく"], ["し"]], "隠れ": [["隠", "かく"], ["れ"]], "集約": [["集約", "しゅうやく"]], "離れ": [["離", "はな"], ["れ"]], "離れる": [["離", "はな"], ["れる"]], "青": [["青", "あお"]], "静か": [["静", "しず"], ["か"]], "静止": [["静止", "せいし"]], "音声": [["音声", "おんせい"]], "項目": [["項目", "こうもく"]], "順": [["順", "じゅん"]], "順序": [["順序", "じゅんじょ"]], "順番": [["順番", "じゅんばん"]], "頻繁": [["頻繁", "ひんぱん"]], "頼っ": [["頼", "たよ"], ["っ"]], "願い": [["願", "ねが"], ["い"]], "高い": [["高", "たか"], ["い"]], "高速": [["高速", "こうそく"]]};
@@ -6471,7 +6524,7 @@ var RUBY_WORDS = {"14日": [["14"], ["日", "か"]], "2日": [["2"], ["日", "�
       if (n === 'SCRIPT' || n === 'STYLE' || n === 'TEXTAREA' || n === 'TITLE') return true;
       if (n === 'X-RW' || n === 'X-RT' || (el.classList && el.classList.contains('rb-rt'))) return true;
       /* small chips and badges: no room above their text */
-      if (el.classList && ['gc-draft', 'tbd', 'replay-tag', 'measured-tag', 'fit-tag', 'ns', 'pgc-lang'].some(function (c) { return el.classList.contains(c); })) return true;
+      if (el.classList && ['gc-draft', 'tbd', 'replay-tag', 'measured-tag', 'fit-tag', 'ns', 'pgc-lang', 'pgc-play', 'pgcover'].some(function (c) { return el.classList.contains(c); })) return true;
     }
     return false;
   }
