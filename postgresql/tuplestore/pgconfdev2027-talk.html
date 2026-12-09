@@ -1560,8 +1560,8 @@
   <div class="body">
     <div class="fig" data-fig="P-S09C" style="height:200px">
 <svg class="fig" viewBox="0 0 1136 200" role="img" aria-label="The temp file is a run of records; each record is a leading length word, the body, and, when backward reads were asked for, a trailing copy of the length word">
-  <text x="16" y="91" class="lbl mut">temp file</text>
-  <path d="M72 85 H84" class="lnm dash"/>
+  <text x="76" y="91" text-anchor="end" class="lbl mut">temp file</text>
+  <path d="M79 85 H86" class="lnm dash"/>
   <rect x="88" y="62" width="302" height="46" rx="7" class="box"/>
   <rect x="92" y="67" width="38" height="36" rx="4" class="boxacc"/>
   <text x="111.0" y="91" text-anchor="middle" class="lbl mono acc" style="font-size:15px">len</text>
@@ -3567,6 +3567,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
      late, after the fade, so the eye arrives first. */
   var AUTO_GAP = 700, SLIDE_DELAY = 1500, autoTimer = 0, autoAudio = null, sound = 0, paused = 0;
   var startTimer = 0, audioSlide = -1;   /* a delayed start pending; the slide the audio last played on */
+  var voiceByButton = false;              /* the voice the cover button turned on: off again at the end */
   var autoThere = false, soundThere = false, pauseThere = false;   /* the modes in the other window */
   function autoStop() {
     paused = 0;
@@ -3616,7 +3617,12 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   }
   function autoTick() {
     autoTimer = 0;
-    if (Deck.cur >= lastMain && Deck.step === stepsOf(slides[Deck.cur])) { toggleAuto(); return; }
+    if (Deck.cur >= lastMain && Deck.step === stepsOf(slides[Deck.cur])) {   /* the end: autoplay off */
+      toggleAuto();
+      if (voiceByButton && sound) toggleSound();   /* and the voice the cover button turned on */
+      voiceByButton = false;
+      return;
+    }
     next();
   }
   function sendAudio() {
@@ -6330,7 +6336,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     b.addEventListener('click', function (e) {
       e.stopPropagation();
       b.blur();
-      if (!sound) toggleSound();
+      if (!sound) { toggleSound(); voiceByButton = true; }
       if (!auto) toggleAuto();
     });
   });
