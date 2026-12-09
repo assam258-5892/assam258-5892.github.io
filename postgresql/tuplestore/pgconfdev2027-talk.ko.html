@@ -333,7 +333,8 @@
   .pgcover .pgc-links a { display: block; padding: 4px 0; border: 1px solid var(--border); border-radius: 6px;
     background: rgba(255, 255, 255, 0.85); color: var(--pg-blue); text-decoration: none; }
   .pgcover .pgc-links a:hover { border-color: var(--pg-blue); }
-  .pgcover .pgc-links .pgc-lang a.on { background: var(--pg-blue); border-color: var(--pg-blue); color: var(--white); font-weight: 600; }
+  /* transparent over the fill, as on .loopstrip b.on: a same-colour border leaves a light seam when scaled */
+  .pgcover .pgc-links .pgc-lang a.on { background: var(--pg-blue); border-color: transparent; color: var(--white); font-weight: 600; }
   html.print .pgc-links, html.notes .pgc-links { display: none; }
   @media print { .pgc-links { display: none; } }
   /* the same PDFs on the last slide, under the thanks; not in the PDFs either */
@@ -6315,7 +6316,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (document.getElementById('overview').classList.contains('on')) return;
     if (e.target.closest && e.target.closest('a, button, input, select, textarea')) return;
-    if (e.target.closest && e.target.closest('.foot .hint')) { showHelp(true); return; }   /* the help hint */
+    if (e.target.closest && e.target.closest('.foot .hint')) {   /* the help hint: opens the help, again closes it */
+      showHelp(!document.getElementById('help').classList.contains('on'));
+      return;
+    }
     if (!NVIEW) { press(clickKey(e, slides[Deck.cur])); return; }
     var hit = e.target.closest ? e.target : e.target.parentNode;
     var cue = hit.closest('#nview ol.cues li[data-step]');
