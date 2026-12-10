@@ -3,7 +3,7 @@ window.DECK_AUDIO = {
  "voice": "am_fenrir",
  "speed": 1.0,
  "steps": {
-  "s01.1": 51.0,
+  "s01.1": 45.65,
   "s02.1": 38.9,
   "s03.1": 34.52,
   "s04.1": 53.05,
