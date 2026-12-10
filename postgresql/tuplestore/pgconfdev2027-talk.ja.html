@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&amp;family=IBM+Plex+Sans:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@100..800&amp;family=Caveat:wght@700&amp;family=IBM+Plex+Sans+JP:wght@300;400;500;600;700&amp;display=swap">
-<title>Measure First: Making Spilled Tuplestores Seek (and Stop Rereading Blocks)</title>
+<title>Measure First: From 24 Seconds to 5 Milliseconds on a Spilled Window Query</title>
 <meta name="claude:search" content="A 39-slide conference talk deck on a PostgreSQL patch series that lets a spilled tuplestore seek and stop rereading temporary file blocks. Slides advance with the arrow keys and can autoplay with synthesized narration; charts and step animations show per-commit benchmark results. It resembles a technical presentation or slide show with speaker notes.">
 <!--
   PGConf.dev 2027 talk deck (CF 7767). Single file: fonts from Google Fonts, images inline;
@@ -729,7 +729,7 @@
 <script type="application/json" id="deck-data">
 {
   "meta": {
-    "draft": "草稿 2026-12-08",
+    "draft": "草稿 2026-12-10",
     "deck_url": "https://assam258-5892.github.io/postgresql/tuplestore/pgconfdev2027-talk.ja.html",
     "qa_email": ["assam258@gmail.com", "zhong950419@gmail.com"],
     "measured_on": "r5",
@@ -1303,7 +1303,7 @@
   <span class="pgc-ev">2027年5月11日 - 14日 / モントリオール, QC</span>
   <div class="pgc-hero">
     <p class="pgc-over">PGConf.dev 2027 講演 / CF <span data-v="meta.cf" data-fmt="raw"></span></p>
-    <h1><span class="a">まず測る：</span><br>あふれた tuplestore を seek 可能に<br><span class="m">(ブロックの読み直しもなくす)</span></h1>
+    <h1><span class="a">まず測る：</span><br>24秒から5ミリ秒へ<br><span class="m">あふれたウィンドウクエリで</span></h1>
     <p class="pgc-sub"><span class="mono">tuplestore</span> が1行ずつ歩くのをやめるところ</p>
     <button class="pgc-play" type="button"><span aria-hidden="true">&#9654;</span> 音声付きで自動再生</button>
   </div>

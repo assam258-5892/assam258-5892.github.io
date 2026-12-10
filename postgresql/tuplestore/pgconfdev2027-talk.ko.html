@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&amp;family=IBM+Plex+Sans:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@100..800&amp;family=Caveat:wght@700&amp;family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&amp;display=swap">
-<title>Measure First: Making Spilled Tuplestores Seek (and Stop Rereading Blocks)</title>
+<title>Measure First: From 24 Seconds to 5 Milliseconds on a Spilled Window Query</title>
 <meta name="claude:search" content="A 39-slide conference talk deck on a PostgreSQL patch series that lets a spilled tuplestore seek and stop rereading temporary file blocks. Slides advance with the arrow keys and can autoplay with synthesized narration; charts and step animations show per-commit benchmark results. It resembles a technical presentation or slide show with speaker notes.">
 <!--
   PGConf.dev 2027 talk deck (CF 7767). Single file: fonts from Google Fonts, images inline;
@@ -729,7 +729,7 @@
 <script type="application/json" id="deck-data">
 {
   "meta": {
-    "draft": "초안 2026-12-08",
+    "draft": "초안 2026-12-10",
     "deck_url": "https://assam258-5892.github.io/postgresql/tuplestore/pgconfdev2027-talk.ko.html",
     "qa_email": ["assam258@gmail.com", "zhong950419@gmail.com"],
     "measured_on": "r5",
@@ -1303,7 +1303,7 @@
   <span class="pgc-ev">2027년 5월 11 - 14일 / 몬트리올, QC</span>
   <div class="pgc-hero">
     <p class="pgc-over">PGConf.dev 2027 발표 / CF <span data-v="meta.cf" data-fmt="raw"></span></p>
-    <h1><span class="a">먼저 잰다:</span><br>넘친 tuplestore가 seek하게 만들기<br><span class="m">(그리고 블록 다시 읽기 멈추기)</span></h1>
+    <h1><span class="a">먼저 잰다:</span><br>24초에서 5밀리초로<br><span class="m">디스크로 넘친 윈도 쿼리</span></h1>
     <p class="pgc-sub"><span class="mono">tuplestore</span>가 한 행씩 걷기를 멈추는 곳</p>
     <button class="pgc-play" type="button"><span aria-hidden="true">&#9654;</span> 음성과 함께 자동 재생</button>
   </div>
