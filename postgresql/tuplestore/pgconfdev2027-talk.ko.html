@@ -766,7 +766,7 @@
     "A3": {"role": "pool", "before": "0004", "after": "0005", "blocks": 12, "r": 5, "offsets": [-4, -2, 0, 2, 4], "write_end": 11, "ff_rows": 3, "rounds": 4, "reads": ["cases.t_sec9.facts.pool_extra"]},
     "A4": {"role": "kluge", "cells": 20, "need": 2, "reads": ["kluge.facts.rows_with_workaround", "kluge.facts.rows_as_needed", "cases.L8.read.0008", "cases.L8.written.0008", "cases.L8.read.0009", "cases.L8.written.0009", "cases.L8.ms.0008", "cases.L8.ms.0009", "cases.t_sec16.facts.l8_change_pct"], "table_before": "0008", "table_after": "0009", "pool_stage": "0005", "table_case": "L8", "change_pct": "cases.t_sec16.facts.l8_change_pct", "significant": true},
     "A5": {"cases": ["W1", "W3", "W4", "W5", "L2", "L5", "F2", "C1", "C2", "A2", "H5"], "controls": ["F1", "S2"], "rest": "all", "stages": "all", "metrics": ["ms"], "stops": ["0002", "0003", "0004", "0005", "0008", "0011"], "not_significant": ["A2"], "ticks_pct": [0.01, 0.1, 1, 10, 100], "reads": ["cases.t_sec16.facts.floor_ms", "cases.t_sec16.facts.significant", "cases.t_sec16.facts.improvements"], "bend": 1.25},
-    "A7": {"blocks": 12, "pointers": [1, 5, 8], "active": 0, "write_end": 11, "spare": [4], "reads": ["cases.t_sec9.facts.guc_default"]},
+    "A7": {"blocks": 12, "pointers": [1, 5, 8], "active": 0, "write_end": 11, "spare": [4], "neutral": [7], "extra": 2, "jump": 2, "reads": ["cases.t_sec9.facts.guc_default"]},
     "A9": {"rows": 3, "cells": 4, "half": 2, "reads": ["cases.t_sec14.facts.master_read_got", "cases.t_sec14.facts.master_read_want"]},
     "A11": {"cells_per_block": 8, "start": 1, "bodies": [2, 5, 2], "returned": 1},
     "A13": {"rows": 40, "interval": 8, "backward": true, "seed": 7, "other": 13, "start": 2, "seek_ms": 3600, "still": 19, "history": 6},
@@ -807,7 +807,7 @@
       "check": "text",
       "section": 9,
       "source": "9절",
-      "facts": {"pool_extra": 2, "guc_max": 256, "guc_default": 1, "test_ptrs": 300, "test_pass_blocks": 3}
+      "facts": {"pool_extra": 2, "guc_max": 1024, "guc_default": 1, "test_ptrs": 300, "test_pass_blocks": 3}
     },
     "t_sec10": {
       "label": "본문의 사실, 10절",
@@ -2248,28 +2248,32 @@ meson test -C &lt;build&gt; \
     </ol>
   </aside>
 </section>
-<section class="slide" id="s25" data-section="6" data-loop="fix" data-turn="3" data-anim="A7" data-mode="holds" data-steps="8" data-src="t_sec9">
+<section class="slide" id="s25" data-section="6" data-loop="fix" data-turn="3" data-anim="A7" data-mode="holds" data-steps="10" data-src="t_sec9">
   <h2>hold: 어떤 블록이 남는가</h2>
-  <p class="lead">읽기 포인터와 쓰기 끝은 자기 블록을 hold한다; hold된 버퍼는 다시 쓰지 않는다; 여분 버퍼 하나가 읽는 쪽 뒤를 따른다</p>
-  <div class="body"><svg class="anim" viewBox="0 0 1136 446" role="img" aria-label="Animation A7: resting read pointers and the write end hold their blocks; the pointer that was reading holds its block and the extra buffer, with no holds, is just behind it; it stops and the pointer at the front takes over; as that reader walks forward its hold moves block by block, two holds where it meets a resting pointer, and the buffer with no holds behind it is reused for each new block; the count is held blocks plus the extra"></svg></div>
+  <p class="lead">읽기 포인터와 쓰기 끝은 자기 블록을 hold한다; hold된 버퍼는 다시 쓰지 않는다; 읽는 쪽은 자기 스톤을 밟고 간다</p>
+  <div class="body"><svg class="anim" viewBox="0 0 1136 446" role="img" aria-label="Animation A7: resting read pointers and the write end hold their blocks; the pointer that was reading holds its block, its stone just behind it, and one more buffer has no holds; it stops, the switch drops its stone, and the pointer at the front takes over; with no stone its first new block takes the least recently used buffer, then the block it leaves becomes a stone and the next block reuses it; blocks already in buffers are passed, leaving up to two stones behind, which the next misses use oldest first; a jump takes the oldest stone and leaves none, the block left drops to no holds; the next step picks the least recently used buffer and the jump's block becomes the stone; the count is held blocks plus the extra"></svg></div>
   <aside class="notes">
-    <p>축소한 파일입니다. 블록 <span data-v="replays.A7.blocks"></span>개입니다. 포인터 2와 쓰기 끝은 각자의 블록에 머물러 있고, 맨 앞의 포인터 <span data-v="replays.A7.active"></span>도 그렇습니다. hold는 각각 1입니다. 포인터 1은 읽는 중이었습니다. 자기 블록을 hold하고 있고, 바로 뒤에 떠나온 블록에는 hold가 없는데, 그것이 여분 버퍼입니다.</p>
-    <p data-key>포인터 1이 멈춥니다. 그 hold는 이미 멈춘 블록에 걸려 있으므로, hold 호출은 없습니다. 이제 포인터 <span data-v="replays.A7.active"></span> 차례입니다.</p>
-    <p data-key>첫 새 블록은, hold가 하나도 없는 유일한 버퍼인 여분 버퍼를 차지합니다. hold는 그리로 옮겨 가고, 떠나온 블록은 hold가 없는 상태가 됩니다. 그것이 꼬리이고, 다음 블록이 그것을 다시 씁니다. 꼬리는 읽는 쪽을 따라갑니다.</p>
-    <p data-key>포인터 1의 블록에 닿습니다. 이미 버퍼에 있으므로, 읽지 않습니다. hold가 여기로 옮겨 오고, 이제 이 블록에는 포인터 0의 것과 포인터 1의 것, hold가 두 개 있습니다.</p>
-    <p data-key>여기서 멈추고 풀을 봅시다. 버퍼가 다섯 개 있습니다. 블록 5에는 읽는 쪽의 것과 포인터 1의 것, hold가 두 개 있습니다. 블록 8에는 포인터 2, 블록 11에는 쓰기 끝의 hold가 있습니다. 블록 3과 4에는 hold가 없습니다. 블록 4는 방금 떠난 꼬리이고, 블록 5에는 이미 포인터 1의 hold가 있었으므로, 그보다 오래된 블록 3도 아직 비어 있습니다. 다음 새 블록은 가장 오래 안 쓴 것, 즉 블록 3의 버퍼를 가져갑니다.</p>
-    <p data-key>포인터 1의 블록을 지나면, hold 두 개가 하나로 줄어듭니다. 새 블록은 블록 3의 버퍼를 가져가고, 블록 4는 꼬리로 남습니다.</p>
-    <p data-key>포인터 2의 블록에서도 똑같이, hold가 두 개가 되었다가 다시 하나로 돌아갑니다. 그리고 쓰기 끝 블록의 바로 앞 블록까지 계속 갑니다.</p>
-    <p data-key>풀은 hold된 블록 수에 여분을 더한 만큼까지 늘어납니다. 여분은 설정값 temp_file_extra_buffers이고, 기본값은 <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>입니다. 포인터들이 서로 떨어져 머물면 읽기 포인터 + 2이고, 블록을 같이 쓰면 그보다 적습니다. 풀은 hold가 요구하는 만큼만 늘어나고, 상한은 없으며, hold가 줄어도 버퍼를 해제하지 않습니다. 아무것도 hold하지 않는 파일은 예전처럼 버퍼 하나를 유지합니다.</p>
+    <p>축소한 파일입니다. 블록 <span data-v="replays.A7.blocks"></span>개이고, 이 재연에서는 여분 버퍼가 두 개입니다. 포인터 2와 쓰기 끝은 각자의 블록에 머물러 있고, 맨 앞의 포인터 <span data-v="replays.A7.active"></span>도 그렇습니다. 각각 hold가 하나입니다. 포인터 1은 읽는 중이었습니다. 자기 블록을 hold하고 있고, 바로 뒤에 떠나온 블록이 그 스톤입니다. 포인터 2가 오래전에 지나간 블록 7에도 hold가 없습니다.</p>
+    <p data-key>포인터 1이 멈춥니다. 그 hold는 이미 멈춘 블록에 걸려 있으므로, hold 호출은 없습니다. 포인터가 바뀌면서 스톤을 내려놓습니다. 블록 4는 이제 hold도 표시도 없는 버퍼입니다. 이제 포인터 <span data-v="replays.A7.active"></span> 차례입니다.</p>
+    <p data-key>자기 블록인 블록 1에서 시작합니다. 블록 2에는 스톤이 없어서, hold 없는 버퍼 중 가장 오래 안 쓴 것, 포인터 2 옆의 블록 7의 버퍼를 가져갑니다. 옛 스톤인 블록 4는 방금 쓰였으므로 남습니다. 블록 1은 hold가 1에서 0이 되면서 스톤이 됩니다. 블록 3이 그 스톤을 쓰고, 블록 2가 스톤이 됩니다.</p>
+    <p data-key>블록 4는 아직 버퍼에 있어 읽지 않고, 읽는 쪽이 떠난 자기 블록 3이 두 번째 스톤이 됩니다. 그다음 포인터 1의 블록: 읽지 않고, hold가 두 개. 둘 다 빌린 블록이므로 스톤들은 뒤에 남습니다.</p>
+    <p data-key>여기서 멈추고 풀을 봅시다. 버퍼가 여섯 개 있습니다. hold가 없는 것이 셋입니다. 두 스톤인 블록 2와 3, 그리고 블록 4입니다. 다음 새 블록 둘이 오래된 스톤부터 가져가고, 블록 4는 그대로 남습니다.</p>
+    <p data-key>블록 6은 블록 2의 스톤을, 블록 7은 블록 3의 스톤을 가져갑니다. 블록 6이 스톤이 됩니다. 포인터 2의 블록에서 hold가 두 개가 되고, 블록 7이 두 번째 스톤이 됩니다.</p>
+    <p data-key>블록 9와 10이 두 스톤을 가져가고, 블록 9가 스톤이 됩니다. 첫 새 블록 뒤로 이 걸음은 자기 버퍼 말고는 아무것도 가져가지 않았습니다. 블록 4는 아직 그대로입니다.</p>
+    <p data-key>이제 블록 <span data-v="replays.A7.jump"></span>로 되돌아 점프합니다. 스톤의 버퍼를 가져가고, 스톤은 남지 않습니다. hold가 블록 10을 떠나므로, 블록 10은 hold 없는 그냥 버퍼가 됩니다. 점프가 이어지면 그냥 LRU입니다.</p>
+    <p data-key>점프한 곳에서 한 칸 나아갑니다. 스톤이 없어 가장 오래 안 쓴 블록 4의 버퍼를 고르고, 읽는 쪽이 직접 읽어 들인 점프 블록이 스톤이 됩니다. 여기부터 다시 자기 버퍼로 걷습니다.</p>
+    <p data-key>풀은 hold된 블록 수에 여분을 더한 만큼까지 늘어납니다. 여분은 설정값 temp_file_extra_buffers이고, 기본값은 <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>입니다. 포인터들이 서로 떨어져 머물면 읽기 포인터 + 2이고, 블록을 같이 쓰면 그보다 적습니다. 풀은 hold가 요구하는 만큼만 늘어나고, 상한은 없으며, hold가 줄어도 버퍼를 해제하지 않습니다. 스톤은 여분 버퍼 자리를 쓰므로 더 늘지 않습니다. 다른 포인터로 바꾸거나 읽기와 쓰기가 바뀌면 스톤들을 내려놓습니다. 아무것도 hold하지 않는 파일은 예전처럼 버퍼 하나를 유지합니다. 왜 스톤인가: 그냥 LRU면 인접 블록을 걷는 접근이 hold 없는 버퍼를 모두 돌려써서 다른 쪽이 돌아올 블록까지 밀어낸다. 스톤은 그 걸음을 자기 버퍼 안에 가두고, 흩어진 접근에는 LRU가 그대로 작동한다. 스톤은 WindowAgg만 요청한다. 읽기 포인터들이 번갈아 접근하기 때문이다. merge join 아래 Material처럼 읽는 쪽이 하나인 store는 그냥 LRU를 쓴다. mark로 되돌아가면 방금 지나온 블록을 다시 걷기 때문이다.</p>
     <ol class="cues">
-      <li>머무는 포인터와 쓰기 끝이 자기 블록을 hold합니다. 포인터 1은 읽는 중이었고, 바로 뒤에 여분 버퍼가 있습니다</li>
-      <li>포인터 1이 멈춥니다: hold 호출 없음. 포인터 <span data-v="replays.A7.active"></span> 차례입니다</li>
-      <li>첫 블록이 여분 버퍼를 차지합니다. hold가 옮겨 가고, 꼬리가 따라갑니다</li>
-      <li>포인터 1의 블록: hold 2</li>
-      <li>정지: 버퍼 상태. hold 0인 것이 둘이고, 가장 오래 안 쓴 것이 다음 차례입니다</li>
-      <li>포인터 1을 지남: 2 -&gt; 1. 더 오래된 것을 다시 씁니다</li>
-      <li>포인터 2의 블록에서도 같습니다. 쓰기 끝 블록의 바로 앞 블록까지 갑니다</li>
-      <li>개수: hold된 블록 + 여분. 규칙</li>
+      <li>머무는 포인터와 쓰기 끝이 자기 블록을 hold합니다. 포인터 1은 읽는 중이었고, 바로 뒤가 그 스톤입니다. 블록 7에는 hold가 없습니다</li>
+      <li>포인터 1이 멈춥니다: hold 호출 없음. 전환으로 스톤을 내려놓음. 포인터 <span data-v="replays.A7.active"></span> 차례입니다</li>
+      <li>스톤 없음: 가장 오래 안 쓴 블록 7의 것. 옛 스톤은 남음. 블록 1이 스톤이 되고 블록 3이 그것을 씀</li>
+      <li>블록 4와 5는 버퍼에 있음: 블록 3이 두 번째 스톤. 포인터 1의 블록은 hold 2</li>
+      <li>정지: 버퍼 상태. 두 스톤이 오래된 것부터 다음 차례, 블록 4는 그대로</li>
+      <li>두 스톤을 씀. 포인터 2의 블록을 지나 다시 스톤 둘</li>
+      <li>다시 두 스톤. 블록 4는 밀려나지 않음</li>
+      <li>점프: 스톤의 버퍼, 스톤 없음. 떠난 블록은 hold 0</li>
+      <li>점프 뒤 한 칸: 가장 오래 안 쓴 블록 4의 것. 점프 블록이 스톤</li>
+      <li>개수: hold된 블록 + 여분. 규칙. 스톤은 WindowAgg만</li>
     </ol>
   </aside>
 </section>
@@ -2403,9 +2407,9 @@ meson test -C &lt;build&gt; \
     <p>회색 줄은 대조 케이스로, 앞으로 가는 커서 루프와 평범한 정렬입니다. 우리가 바꾼 접근 패턴은 하나도 쓰지 않고, 평평하게 유지됩니다.</p>
   </aside>
 </section>
-<section class="slide" id="s29" data-section="6" data-loop="confirm" data-turn="3" data-anim="C24" data-mode="chart" data-steps="1" data-src="hj_fit:0002,0005,0006;H5:0002,0005">
+<section class="slide" id="s29" data-section="6" data-loop="confirm" data-turn="3" data-anim="C24" data-mode="chart" data-steps="1" data-src="hj_fit:0002,0005,0006;H5:0002,0005" data-literal-ok="256">
   <h2>진짜가 아니었던 속도 향상</h2>
-  <p class="lead">batch 파일이 모두 temp_file_extra_buffers = <span data-v="cases.t_sec9.facts.guc_max"></span> 버퍼에 들어간 hash join이 <span data-stage="0005"></span>에서 빨라졌다: batch 데이터가 임시 파일에 닿지 않고 work_mem 밖 메모리에 머물렀다</p>
+  <p class="lead">batch 파일이 모두 temp_file_extra_buffers = 256 버퍼에 들어간 hash join이 <span data-stage="0005"></span>에서 빨라졌다: batch 데이터가 임시 파일에 닿지 않고 work_mem 밖 메모리에 머물렀다</p>
   <div class="body">
     <div class="g3-split" style="grid-template-columns:580px 520px">
       <div class="chart" style="height:400px"><svg class="anim" viewBox="0 0 580 400" role="img" aria-label="Chart C24: time of a hash join whose batch files fit in the buffers, on master, with the buffer pool and with one hash join buffer; with the buffer pool it is faster and no block reaches the file, because the batch data stays in buffers"></svg></div>
@@ -2513,7 +2517,7 @@ meson test -C &lt;build&gt; \
     <p class="g3-note"><b>hash join은 batch 파일당 버퍼 하나를 기준으로 크기를 잡는다</b>; <span data-stage="0006"></span>에서 되돌린다. 속도 향상이 어디서 왔는지 늘 물어라.</p>
   </div>
   <aside class="notes">
-    <p>이 hash join은 모든 batch 파일이 버퍼에 들어가도록 골랐습니다. H5와 같은 방식으로 만든 조인(같은 200k x 200k 쿼리)에 work_mem 512kB, batch 16개, temp_file_extra_buffers = <span data-v="cases.t_sec9.facts.guc_max" data-fmt="int"></span>입니다. 패치에 들어 있는 테스트가 아닙니다. 이 슬라이드만을 위해, master, 버퍼 풀 커밋, 그리고 그다음 커밋에서 측정했습니다.</p>
+    <p>이 hash join은 모든 batch 파일이 버퍼에 들어가도록 골랐습니다. H5와 같은 방식으로 만든 조인(같은 200k x 200k 쿼리)에 work_mem 512kB, batch 16개, temp_file_extra_buffers = 256입니다. 패치에 들어 있는 테스트가 아닙니다. 이 슬라이드만을 위해, master, 버퍼 풀 커밋, 그리고 그다음 커밋에서 측정했습니다.</p>
     <p>버퍼 풀에서는 <span data-v="cases.hj_fit.ms.0005" data-fmt="dur"></span> 걸렸고, master에서는 <span data-v="cases.hj_fit.ms.0002" data-fmt="dur"></span> 걸렸습니다. 그리고 temp 블록은 하나도 읽거나 쓰지 않았습니다.</p>
     <p>어디서 왔을까요? 모든 batch 파일이 자기 블록을 전부 work_mem 밖의 버퍼에 두고 있었습니다. 블록 <span data-v="cases.hj_fit.written.0002" data-fmt="big"></span>개에 예산은 512kB였고, 닫을 때 버려졌습니다. 더 나은 알고리즘이 아니라, 아무도 예산을 잡지 않은 메모리입니다.</p>
     <p>hash join은 batch 수를 정할 때, batch 파일마다 버퍼 하나를 기준으로 크기를 잡습니다. 다음 커밋은 batch 파일마다 버퍼를 다시 하나만 줍니다. 그러면 <span data-v="cases.hj_fit.ms.0006" data-fmt="dur"></span>, 블록 <span data-v="cases.hj_fit.written.0006" data-fmt="big"></span>개로, master와 같습니다.</p>
@@ -2835,8 +2839,8 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     '4': { name: '1바퀴: 위치 색인', tag: '1바퀴: 위치 색인', start: 16.92 },
     '5': { name: '2바퀴: 뒤로 읽기', tag: '2바퀴: 뒤로 읽기', start: 22.33 },
     '6': { name: '3바퀴: 버퍼 풀', tag: '3바퀴: 버퍼 풀', start: 26.67 },
-    '7': { name: '4바퀴: 사용처', tag: '4바퀴: 사용처', start: 37.75 },
-    '8': { name: '사후 분석과 마무리', tag: '사후 분석', start: 40.58 }
+    '7': { name: '4바퀴: 사용처', tag: '4바퀴: 사용처', start: 39.67 },
+    '8': { name: '사후 분석과 마무리', tag: '사후 분석', start: 42.5 }
   };
   var TALK_END = 49.42;   /* planned end, minutes (script.en.md est total) */
   var LOOP = ['measure', 'observe', 'fix', 'confirm'];
@@ -5489,34 +5493,40 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   });
 
   /* ------------------------------------------------------------------
-     Animation A7 (s25): the BufFile pool and the tuplestore holds, one
-     scaled-down replay.  The rules (CF 7767): a held buffer is never
-     reused; a block not in a buffer gets a new buffer while the pool has
-     fewer than (buffers held) + extra (temp_file_extra_buffers), else
-     the least recently used buffer with holds 0.  An idle read pointer
-     holds the block it rests in; the one reading holds the block it is
-     in: on a new block the buffer comes first, then the hold moves, and
-     the block left is the holds 0 tail.
-     mode "holds" (8), one key point per step: 1 the resting read pointers
-     and the write end hold their blocks; the pointer reading so far holds
-     its block, the extra buffer (holds 0) just behind it  2 it stops (its
-     hold is there already: no hold call) and the pointer at the front
-     takes over  3 its first block takes the extra buffer; the tail follows
-     it  4 the block of a resting pointer: holds 2  5 a stop: the buffer
-     state, two with no holds, the one used longest ago goes next  6 past
-     it: 2 -> 1, that buffer reused  7 the same past the next resting
-     pointer, up to the block before the write end's  8 the count (held
-     blocks + extra), the rule.
+     Animation A7 (s25): the BufFile pool, the tuplestore holds and the
+     stones, one scaled-down replay with replays.A7.extra extra buffers.
+     The rules (CF 7767): a held buffer is never reused; a block not in a
+     buffer gets a new buffer while the pool has fewer than (buffers held)
+     + extra, else the oldest stone, else the least recently used buffer
+     with holds 0.  The walk keeps as a stone the block of its own it
+     leaves for an adjacent one, up to two; a block found in another
+     buffer is borrowed and never becomes one.  A jump takes the oldest
+     stone and leaves none; a pointer switch drops them all.  Only
+     WindowAgg's tuplestore uses stones.
+     An idle read pointer holds the block it rests in; the one reading
+     holds the block it is in: the buffer comes first, then the hold moves.
+     mode "holds" (10), one key point per step: 1 the resting read
+     pointers and the write end hold their blocks; the pointer reading so
+     far holds its block, its stone just behind it, and block 7 with no
+     holds  2 it stops: its stone is dropped; the pointer at the front
+     takes over  3 block 1 its own, block 2 the least recently used buffer
+     (block 7's), block 3 the stone at block 1  4 blocks 4 and 5 borrowed,
+     block 3 a second stone  5 a stop: the buffer state  6 the two stones
+     used, oldest first; pointer 2's block passed, two stones again
+     7 both stones again; block 4 never pushed out  8 a jump: the oldest
+     stone's buffer, no stone, the block left at holds 0  9 an adjacent
+     step after the jump: least recently used, the jump's block the stone
+     10 the count and the rule; stones in WindowAgg only.
      Every count and verdict is the simulation's.
      ------------------------------------------------------------------ */
   Deck.anim('A7', {
-    steps: { holds: 8 },
-    duration: function (step) { return [0, 900, 2400, 900, 0, 900, 4800, 700][step - 1]; },
+    steps: { holds: 10 },
+    duration: function (step) { return [0, 900, 1800, 1800, 0, 2700, 1800, 1200, 900, 700][step - 1]; },
     render: function (svg, step, data, mode, p, key) {
       if (p === undefined) p = 1;
       var rp = data.replays.A7;
-      var NBLK = rp.blocks, PT = rp.pointers, A = rp.active, W = rp.write_end, SPARE = rp.spare;
-      var EXTRA = lookup(data, rp.reads[0]);
+      var NBLK = rp.blocks, PT = rp.pointers, A = rp.active, W = rp.write_end, SPARE = rp.spare, NEU = rp.neutral, J = rp.jump;
+      var EXTRA = rp.extra;
       var SPARE_BEHIND = -1;
       PT.forEach(function (b, i) { if (b === SPARE[0] + 1) SPARE_BEHIND = i; });
       if (mode !== 'holds') throw new Error('A7: unknown mode ' + mode);
@@ -5527,39 +5537,58 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
 
       /* checks: every holder in its own block; the walks go forward */
       var own = {};
-      PT.concat([W], SPARE).forEach(function (b) {
-        if (b < 0 || b >= NBLK || own[b]) throw new Error('replays.A7: pointers, write_end and spare need their own blocks inside the file');
+      PT.concat([W], SPARE, NEU).forEach(function (b) {
+        if (b < 0 || b >= NBLK || own[b]) throw new Error('replays.A7: pointers, write_end, spare and neutral need their own blocks inside the file');
         own[b] = true;
       });
-      if (SPARE.length !== EXTRA) throw new Error('replays.A7: spare needs one block per extra buffer');
+      if (SPARE.length !== 1 || SPARE.length + NEU.length !== EXTRA) throw new Error('replays.A7: one spare (the stone) and the neutral buffers make the extra');
       if (!(PT.every(function (b) { return b < W; }) && PT[A] < PT[SPARE_BEHIND])) throw new Error('replays.A7: the reader starts in front of the others, all before the write end');
-      if (SPARE_BEHIND < 0 || SPARE_BEHIND === A || SPARE[0] < PT[A]) throw new Error('replays.A7: the extra buffer is the block just behind the pointer that read last');
+      if (SPARE_BEHIND < 0 || SPARE_BEHIND === A || SPARE[0] < PT[A]) throw new Error('replays.A7: the stone is the block just behind the pointer that read last');
+      if (J < 0 || J + 1 >= W - 1) throw new Error('replays.A7: the jump goes far back from where the walk ends');
 
-      /* ---- BufFile pool and tuplestore holds ---- */
-      var S = { bufs: [], use: 0, reads: 0, held: [], wheld: -1, active: SPARE_BEHIND };
+      /* ---- BufFile pool, stone and tuplestore holds ---- */
+      var S = { bufs: [], use: 0, reads: 0, held: [], wheld: -1, active: SPARE_BEHIND, stones: SPARE.slice(), walk: PT[SPARE_BEHIND], own: true };
       function find(b) { for (var i = 0; i < S.bufs.length; i++) if (S.bufs[i].blk === b) return i; return -1; }
       function addBuf(b, holds) {
         S.use++;
         S.bufs.push({ blk: b, holds: holds, lu: S.use });
         return S.bufs.length - 1;
       }
+      function isStone(b) { return S.stones.indexOf(b) >= 0; }
+      function dropStone(b) { var k = S.stones.indexOf(b); if (k >= 0) S.stones.splice(k, 1); }
+      function addStone(b) { if (S.stones.length === 2) S.stones.shift(); S.stones.push(b); }
+      function stoneList(a) { return a.join(', '); }
       function nheld() { var n = 0; S.bufs.forEach(function (x) { if (x.holds) n++; }); return n; }
       function access(b) {
-        var i = find(b), ev = { blk: b, rule: '', held: [], allow: nheld() + EXTRA, nb: S.bufs.length };
-        if (i < 0) {
+        var i = find(b), filled = i < 0, ev = { blk: b, rule: '', held: [], allow: nheld() + EXTRA, nb: S.bufs.length, prev: S.walk, stones0: S.stones.slice() };
+        var walking = b !== S.walk, adj = S.walk >= 0 && (b === S.walk + 1 || b === S.walk - 1);
+        ev.jump = walking && !adj;
+        if (filled) {
           if (S.bufs.length < ev.allow) { i = addBuf(-1, 0); ev.rule = 'new'; ev.from = -1; }
           else {
+            var s = -1, sk = 2;
             for (var j = 0; j < S.bufs.length; j++) {
-              var x = S.bufs[j];
+              var x = S.bufs[j], k = S.stones.indexOf(x.blk);
               if (x.holds) { ev.held.push(j); continue; }
-              if (i < 0 || x.lu < S.bufs[i].lu) i = j;
+              if (k >= 0) { if (k < sk) { s = j; sk = k; } }
+              else if (i < 0 || x.lu < S.bufs[i].lu) i = j;
             }
-            ev.rule = 'lru'; ev.from = S.bufs[i].blk;
+            if (s >= 0) { i = s; ev.rule = 'stone'; } else ev.rule = 'lru';
+            ev.from = S.bufs[i].blk;
+            dropStone(ev.from);
           }
           S.bufs[i].blk = b; S.bufs[i].holds = 0;
           S.reads++;
         }
-        S.use++; S.bufs[i].lu = S.use; ev.buf = i;
+        if (walking && !adj) { S.stones = []; S.own = filled || S.walk < 0; }   /* a new walk starts on its own block */
+        else if (walking) {
+          var own2 = filled;
+          if (isStone(b)) { dropStone(b); own2 = true; }   /* stepping back onto a stone */
+          if (S.own) addStone(S.walk);
+          S.own = own2;
+        }
+        if (walking) S.walk = b;
+        S.use++; S.bufs[i].lu = S.use; ev.buf = i; ev.stones = S.stones.slice();
         return ev;
       }
       function holdersOf(b) {
@@ -5579,11 +5608,13 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         return h;
       }
 
-      /* start: the extra buffer(s) oldest, then the resting holders, the reader last */
+      /* start: the neutral buffer(s) oldest, then the resting holders; the
+         pointer that read last used its stone, then its block, most recently */
       var pos = PT.slice();
-      SPARE.forEach(function (b) { addBuf(b, 0); });
+      NEU.forEach(function (b) { addBuf(b, 0); });
       PT.forEach(function (b, i) { S.held[i] = b; if (i !== SPARE_BEHIND) addBuf(b, 1); });
       S.wheld = W; addBuf(W, 1);
+      SPARE.forEach(function (b) { addBuf(b, 0); });
       addBuf(PT[SPARE_BEHIND], 1);               /* the pointer that read last is still the active one */
       if (S.bufs.length !== nheld() + EXTRA) throw new Error('replays.A7: the pool must start full (held + extra)');
 
@@ -5595,19 +5626,25 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         for (var b = from + 1, i = 0; b <= to; b++, i++)
           evs.push({ m: m, st: st, t0: t0 + u * i, t1: t0 + u * (i + 1), kind: 'walk', blk: b });
       }
-      /* pauses: the first block (the extra buffer), each resting pointer's block (holds 2) */
-      /* one key point per step: the narration waits on each */
-      evs.push({ m: 0, st: 2, t0: 0.2, t1: 0.3, kind: 'stop', next: A });         /* the reader takes over */
-      walk(0, 3, PT[A], PT[SPARE_BEHIND] - 1, 0, 1);                              /* the extra buffer, then the tail follows */
-      walk(0, 4, PT[SPARE_BEHIND] - 1, PT[SPARE_BEHIND], 0, 1);                   /* a resting pointer's block: holds 2 */
+      var P1 = PT[SPARE_BEHIND], P2 = PT.filter(function (b, i) { return i !== A && i !== SPARE_BEHIND; })[0];
+      evs.push({ m: 0, st: 2, t0: 0.2, t1: 0.3, kind: 'stop', next: A });         /* the reader takes over; the stone is dropped */
+      walk(0, 3, PT[A] - 1, PT[A] + 2, 0, 1);                                     /* its own block, then no stone: least recently used; the stone */
+      walk(0, 4, PT[A] + 2, P1, 0, 1);                                            /* the stone carried; a resting pointer's block */
       evs.push({ m: 0, st: 5, t0: 0, t1: 0, kind: 'tails' });                     /* stop: the buffer state */
-      walk(0, 6, PT[SPARE_BEHIND], PT[SPARE_BEHIND] + 1, 0, 1);                   /* past it: 2 -> 1; the older one reused */
-      walk(0, 7, PT[SPARE_BEHIND] + 1, W - 1, 0, 1);                              /* the same again, up to the write end's block */
+      walk(0, 6, P1, P2, 0, 1);                                                   /* the far stone; buffers passed on the way */
+      walk(0, 7, P2, W - 1, 0, 1);                                                /* the stone again, then least recently used */
+      evs.push({ m: 0, st: 8, t0: 0, t1: 1, kind: 'walk', blk: J });              /* a jump */
+      evs.push({ m: 0, st: 9, t0: 0, t1: 1, kind: 'walk', blk: J + 1 });          /* an adjacent step after it */
 
       var AT = 0.22, SL0 = 0.55, SL1 = 0.78;
       var cur = PT[SPARE_BEHIND], base = null, hide = false;
       var bx = null, slide = null, pulse = null, lines = [], marks = {}, table = null, lastWalk = false, tails = null;
       var disp = {};     /* buffer -> holds shown before the move's hold and unhold land */
+      function stoneLine(ev) {
+        if (ev.jump) return '   점프 뒤에는 스톤 없음';
+        if (stoneList(ev.stones) === stoneList(ev.stones0)) return ev.stones.length ? '   스톤들은 그대로: 블록 ' + stoneList(ev.stones) : '';
+        return ev.stones.length ? '   이제 스톤: 블록 ' + stoneList(ev.stones) : '   이제 스톤 없음';
+      }
       evs.forEach(function (e) {
         if (base === null) base = S.reads;
         if (e.st > step) return;
@@ -5632,55 +5669,64 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           marks = {};
           if (lastWalk) lines = [];
           lastWalk = true;
-          var b = e.blk, oi = old >= 0 ? find(old) : -1;
+          var b = e.blk, oi = old >= 0 ? find(old) : -1, jt = ev.jump ? ', 점프, 출발 블록 ' + ev.prev : '';
           if (!ev.rule) {
             marks[ev.buf] = { t: '찾음, 읽기 없음', c: 'good' };
             if (hide) lines.push('블록 ' + b + ': 버퍼에 있음: 읽기 없음');
-            else lines.push('블록 ' + b + ': 버퍼에 있음, 읽기 없음' +
+            else lines.push('블록 ' + b + ': 버퍼에 있음, 읽기 없음' + jt +
               (s >= tH ? '; hold 걸기: holds ' + S.bufs[ev.buf].holds + ' (' + holdersOf(b).map(pname).join(', ') + ')' : '') +
               (s >= tU && old >= 0 ? ', 이어서 hold 해제: 블록 ' + old : ''));
+            if (s >= tU && stoneLine(ev)) lines.push(stoneLine(ev));
           } else {
-            if (ev.rule === 'lru' && s >= AT + 0.12) ev.held.forEach(function (k) { if (S.bufs[k].holds || (disp[k] && disp[k].d > 0)) marks[k] = { t: 'hold됨 -> 건너뜀', c: 'mut' }; });
-            if (s >= AT + 0.2) marks[ev.buf] = { t: ev.rule === 'new' ? '새 버퍼' : '-> 사용', c: 'acc' };
+            if (ev.rule !== 'new' && s >= AT + 0.12) ev.held.forEach(function (k) { if (S.bufs[k].holds || (disp[k] && disp[k].d > 0)) marks[k] = { t: 'hold됨 -> 건너뜀', c: 'mut' }; });
+            if (s >= AT + 0.2) marks[ev.buf] = { t: ev.rule === 'new' ? '새 버퍼' : ev.rule === 'stone' ? '스톤 -> 사용' : '-> 사용', c: ev.rule === 'stone' ? 'wrm' : 'acc' };
             if (ev.rule === 'new') lines.push('블록 ' + b + ': 버퍼에 없음; hold ' + (ev.allow - EXTRA) + ' + 여분 ' + EXTRA + ' = ' + ev.allow + ' > 풀 ' + ev.nb + ': 새 버퍼');
-            else lines.push('블록 ' + b + ': 버퍼에 없음; holds 0 중 가장 오래 안 쓴 것: 블록 ' + ev.from + ' -> 사용');
+            else if (ev.rule === 'stone') lines.push('블록 ' + b + ': 버퍼에 없음' + jt + '; 스톤, 블록 ' + ev.from + ' -> 사용');
+            else {
+              lines.push('블록 ' + b + ': 버퍼에 없음' + jt + ', 스톤 없음: 가장 오래 안 쓴 것');
+              lines.push('   holds 0, 블록 ' + ev.from + ' -> 사용');
+            }
             table = { ev: ev, s: s };
-            if (ev.rule === 'lru' && s < SL1) slide = { buf: ev.buf, from: ev.from, to: b, q: ease((s - SL0) / (SL1 - SL0)) };
+            if (ev.rule !== 'new' && s < SL1) slide = { buf: ev.buf, from: ev.from, to: b, q: ease((s - SL0) / (SL1 - SL0)) };
             else if (s < 1) pulse = { blk: b, fr: clamp((s - SL1) / (1 - SL1)) };
           }
           if (!ev.rule || hide) return;
-          if (old >= 0 && s >= tH) { var ho = oi >= 0 ? S.bufs[oi].holds : 0; lines.push('   이어서 hold: 블록 ' + b + (s >= tU ? ', hold 해제: 블록 ' + old + ': holds ' + (ho + 1) + ' -> ' + ho + (ho ? '' : ', 꼬리') : '')); }
+          if (old >= 0 && s >= tH) { var ho = oi >= 0 ? S.bufs[oi].holds : 0; lines.push('   이어서 hold: 블록 ' + b + (s >= tU ? ', hold 해제: 블록 ' + old + ': holds ' + (ho + 1) + ' -> ' + ho : '')); }
+          if (s >= tU && stoneLine(ev)) lines.push(stoneLine(ev));
         } else if (e.kind === 'stop') {
-          var was = S.active, o2 = holdBlock(was, cur);
+          var was = S.active, o2 = holdBlock(was, cur), st0 = stoneList(S.stones);
           S.active = e.next; cur = pos[e.next];
+          S.stones = []; S.walk = -1; S.own = false;     /* BufFileClearStone(): the switch drops the stones */
           if (!now) return;
           marks = {};
-          lines.push(pname(was) + ' 멈춘 곳: 블록 ' + pos[was] + (o2 === -2 ? ': 그 hold가 이미 거기 있어 hold 호출 없음' : '') + '; ' + pname(e.next) + ' 다음 차례로 읽음');
+          lines.push(pname(was) + ' 멈춘 곳: 블록 ' + pos[was] + (o2 === -2 ? ': 그 hold가 이미 거기 있어 hold 호출 없음' : ''));
+          lines.push('전환으로 스톤을 내려놓음: 블록 ' + st0 + '의 버퍼는 이제 표시 없음.');
+          lines.push(pname(e.next) + ' 차례로 읽음.');
         } else if (e.kind === 'tails') {
           if (!now) return;
           var z = [];
           S.bufs.forEach(function (x, i) { if (!x.holds && x.blk >= 0) z.push(i); });
-          z.sort(function (a, b) { return S.bufs[a].lu - S.bufs[b].lu; });
+          function rank(i) { var k = S.stones.indexOf(S.bufs[i].blk); return k >= 0 ? k : 9; }
+          z.sort(function (a, b) { return rank(a) - rank(b) || S.bufs[a].lu - S.bufs[b].lu; });
           marks = {};
-          z.forEach(function (i, k) { marks[i] = { t: k ? '더 새것' : '더 오래됨: 다음', c: k ? 'mut' : 'acc' }; });
-          lines = ['hold 없는 버퍼가 둘: ' + pname(SPARE_BEHIND) + '의 블록이', '이미 버퍼에 있었으므로, 더 오래된 것은 필요 없었다.',
-            '다음 새 블록은 가장 오래 안 쓴', '것을 가져간다: 블록 ' + S.bufs[z[0]].blk + '.'];
+          z.forEach(function (i) { var k = rank(i); marks[i] = k === 0 ? { t: '스톤: 다음', c: 'wrm' } : k < 9 ? { t: '스톤', c: 'wrm' } : { t: 'hold 없음', c: 'mut' }; });
+          lines = [z.length + '개 버퍼에 hold 없음. 스톤: 블록 ' + stoneList(S.stones) + ',', '읽는 쪽이 떠나며 남긴 자기 블록들.',
+            '다음 새 블록들은 오래된 스톤부터 가져가고,', '나머지 버퍼는 그대로 남음.'];
           tails = z;
           lastWalk = false;
         }
       });
       if (base === null) base = S.reads;
-      /* the holds 0 buffers are the tail: marked where nothing else is said */
-      S.bufs.forEach(function (x, i) { if (!x.holds && !marks[i] && !disp[i] && x.blk >= 0) marks[i] = { t: '꼬리', c: 'acc' }; });
+      /* the holds 0 buffers: the stone, or no holds, marked where nothing else is said */
+      S.bufs.forEach(function (x, i) {
+        if (x.holds || marks[i] || disp[i] || x.blk < 0) return;
+        marks[i] = isStone(x.blk) ? { t: '스톤', c: 'wrm' } : { t: 'hold 없음', c: 'mut' };
+      });
       var others = PT.map(function (b, i) { return i; }).filter(function (i) { return i !== A; });
       if (step === 1) lines = [others.filter(function (i) { return i !== SPARE_BEHIND; }).map(pname).concat(['쓰기 끝이']).join(', ') + ' 자기 블록에 머묾: 각각 holds 1; ' + pname(A) + ', 맨 앞에서도 마찬가지.',
-        pname(SPARE_BEHIND) + ' 읽는 중: hold한 블록 ' + PT[SPARE_BEHIND] + ', 떠나온 블록, ' + SPARE[0] + ', hold 없음: 여분 버퍼.'];
-      if (step === 7) {
-        var rest = PT.map(function (b, i) { return i; }).filter(function (i) { return i !== A && i !== SPARE_BEHIND; });
-        lines = ['다음은 ' + pname(SPARE_BEHIND) + ' 블록과 같음: ' + rest.map(function (i) { return '블록 ' + PT[i] + ' (' + pname(i) + ')'; }).join(', ') +
-          ' - holds 2가 되었다가 1로 돌아옴;', '새 블록마다 hold 없는 버퍼를 가져갔고, 쓰기 끝 블록 바로 앞 블록까지 그랬다.'];
-      }
-      if (step === 8) lines = ['hold된 버퍼는 재사용되지 않음. 버퍼에 없는 블록:', '  버퍼 수가 hold + 여분보다 적으면: 새 버퍼;', '  아니면 holds 0 중 가장 오래 안 쓴 버퍼.', '풀은 hold가 요구하는 만큼 커지고 상한 없음; hold가 줄어도 해제 없음.'];
+        pname(SPARE_BEHIND) + ' 읽는 중: hold한 블록 ' + PT[SPARE_BEHIND] + '; 떠나온 블록 ' + SPARE[0] + ': 그 스톤.',
+        '블록 ' + NEU.join(', ') + '에도 hold 없음: 이 재연의 여분 버퍼 ' + EXTRA + '개.'];
+      if (step === 10) lines = ['hold된 버퍼는 재사용되지 않음. 버퍼에 없는 블록:', '  버퍼 수가 hold + 여분보다 적으면: 새 버퍼;', '  아니면 가장 오래된 스톤, 아니면 holds 0 중 가장 오래 안 쓴 버퍼.', '인접 이동에서 떠난 자기 블록은 스톤이 되고(최대 둘),', '점프나 전환은 스톤을 내려놓음.'];
 
       /* ---- drawing ---- */
       var X0 = 48, X1 = 1088, CW = (X1 - X0) / NBLK, SY = 104, SH = 40, BY = 158, BH = 48, BW = CW - 10, DIP = 50;
@@ -5688,7 +5734,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       var o = [];
       o.push('<defs><marker id="' + uid + 'm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5a6a7a"/></marker>' +
         '<marker id="' + uid + 'a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#336791"/></marker></defs>');
-      var tag = '축소 재연 (' + NBLK + ' 블록, ' + pos.length + ' 읽기 포인터, 풀 ' + S.bufs.length + ' 버퍼)';
+      var tag = '축소 재연 (' + NBLK + ' 블록, ' + pos.length + ' 읽기 포인터, 풀 ' + S.bufs.length + ' 버퍼, 여분 ' + EXTRA + ')';
       o.push('<g class="replay-tag"><rect x="' + X0 + '" y="2" width="' + (tw(tag) * 7.9 + 24) + '" height="26" rx="13"/>' +
         '<text x="' + (X0 + 12) + '" y="20">' + esc(tag) + '</text></g>');
       o.push('<text x="' + X1 + '" y="20" text-anchor="end" class="lbl mut" style="font-size:14px">칸 = 임시 파일의 한 블록; 파랑 = 버퍼에 있는 블록</text>');
@@ -5755,7 +5801,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"/>');
           o.push('<text x="' + x + '" y="' + (y + 29) + '" text-anchor="middle" class="lbl mut" style="font-size:14px">버퍼</text>');
         } else {
-          o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"' + (n ? '' : ' stroke-dasharray="5 3"') + '/>');
+          o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"' + (n ? '' : ' stroke-dasharray="5 3"') + (!n && isStone(bf.blk) && i !== moving ? ' style="stroke:var(--warm-fg);stroke-width:2"' : '') + '/>');
           o.push('<text x="' + x + '" y="' + (y + (n ? 20 : 29)) + '" text-anchor="middle" class="lbl' + (n ? ' acc' : '') + '" style="font-size:15px;font-weight:600">holds ' + n + '</text>');
           var wt = '(' + hs.map(pname).join(', ') + ')';
           if (n) o.push('<text x="' + x + '" y="' + (y + 39) + '" text-anchor="middle" class="lbl acc" style="font-size:' + (wt.length > 12 ? 10 : 12) + 'px">' + esc(wt) + '</text>');
@@ -5771,22 +5817,22 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         if (tails) {
           /* the buffer state: every buffer, its block, its holds, and why */
           var BX = 620, BR = 1088, rows = S.bufs.map(function (x, i) { return i; }).sort(function (a, b) { return S.bufs[a].blk - S.bufs[b].blk; });
-          var g6 = '<rect x="' + (BX - 16) + '" y="262" width="' + (BR - BX + 32) + '" height="' + (44 + rows.length * 27) + '" rx="8" class="panel"/>';
-          g6 += '<text x="' + BX + '" y="286" class="lbl" style="font-size:15px;font-weight:600">지금 풀: 버퍼 ' + S.bufs.length + '개</text>';
+          var g6 = '<rect x="' + (BX - 16) + '" y="258" width="' + (BR - BX + 32) + '" height="' + (44 + rows.length * 23) + '" rx="8" class="panel"/>';
+          g6 += '<text x="' + BX + '" y="281" class="lbl" style="font-size:15px;font-weight:600">지금 풀: 버퍼 ' + S.bufs.length + '개</text>';
           rows.forEach(function (i, k) {
-            var x = S.bufs[i], y = 314 + k * 27, why;
+            var x = S.bufs[i], y = 305 + k * 23, why;
             if (x.holds) why = holdersOf(x.blk).map(function (h) { return h === S.active ? pname(h) + ' (읽는 중)' : pname(h); }).join(', ');
-            else why = i === tails[0] ? '가장 오래 안 씀: 다음 차례' : '방금 떠나온 꼬리';
+            else why = S.stones.indexOf(x.blk) === 0 ? '가장 오래된 스톤: 다음 차례' : isStone(x.blk) ? '스톤: 그다음' : 'hold 없음, 스톤 아님';
             g6 += '<text x="' + BX + '" y="' + y + '" class="lbl mono" style="font-size:14px">블록 ' + x.blk + '</text>';
             g6 += '<text x="' + (BX + 90) + '" y="' + y + '" class="lbl' + (x.holds ? ' acc' : '') + '" style="font-size:14px;font-weight:600">holds ' + x.holds + '</text>';
-            g6 += '<text x="' + (BX + 170) + '" y="' + y + '" class="lbl' + (x.holds ? '' : (i === tails[0] ? ' acc' : ' mut')) + '" style="font-size:14px">' + esc(why) + '</text>';
+            g6 += '<text x="' + (BX + 170) + '" y="' + y + '" class="lbl' + (x.holds ? '' : (isStone(x.blk) ? ' wrm' : ' mut')) + '" style="font-size:14px">' + esc(why) + '</text>';
           });
           o.push(g6);
         }
-        if (step === 8) {
+        if (step === 10) {
           var TX = 700, TR = 1088, held = nheld();
           var g5 = '<g opacity="' + p.toFixed(3) + '"><rect x="' + (TX - 16) + '" y="262" width="' + (TR - TX + 32) + '" height="176" rx="8" class="panel"/>';
-          [[pos.length + ' 개 읽기 포인터의 블록', pos.length + ' hold'], ['쓰기 끝', '1 hold'], ['여분 (temp_file_extra_buffers)', EXTRA + ' 버퍼']].forEach(function (r, k) {
+          [[pos.length + ' 개 읽기 포인터의 블록', pos.length + ' hold'], ['쓰기 끝', '1 hold'], ['여분 (temp_file_extra_buffers, 이 재연 ' + EXTRA + ')', EXTRA + ' 버퍼']].forEach(function (r, k) {
             var y = 292 + k * 30;
             g5 += '<text x="' + TX + '" y="' + y + '" class="lbl" style="font-size:16px">' + esc(r[0]) + '</text>';
             g5 += '<text x="' + TR + '" y="' + y + '" text-anchor="end" class="lbl" style="font-size:16px;font-weight:600">' + esc(r[1]) + '</text>';
@@ -5795,7 +5841,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           if (held + EXTRA !== S.bufs.length) throw new Error('replays.A7: the count must match the pool');
           g5 += '<text x="' + TX + '" y="394" class="lbl" style="font-size:16px;font-weight:600">풀은 hold된 블록 + 여분까지 커짐</text>';
           g5 += '<text x="' + TR + '" y="394" text-anchor="end" class="lbl acc" style="font-size:16px;font-weight:600">' + held + ' + ' + EXTRA + ' = ' + (held + EXTRA) + '</text>';
-          g5 += '<text x="' + TX + '" y="420" class="lbl mut" style="font-size:14px">' + '읽기 포인터 + 2; 블록을 같이 쓰면 더 적음' + '</text>';
+          g5 += '<text x="' + TX + '" y="420" class="lbl mut" style="font-size:14px">' + '기본 1: 읽기 포인터 + 2; 블록을 같이 쓰면 더 적음' + '</text>';
           o.push(g5 + '</g>');
         }
       }
