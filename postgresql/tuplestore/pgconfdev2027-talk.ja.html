@@ -842,7 +842,7 @@
       "check": "text",
       "section": 17,
       "source": "17節",
-      "facts": {"pool_cap_mb": 2, "a1_zero_blocks": 11568, "l5_ptrs": 402, "l5_file_blocks": 133, "l6_ptrs": 562, "l6_file_blocks": 843}
+      "facts": {"a1_zero_blocks": 11568, "l5_ptrs": 402, "l5_file_blocks": 133, "l6_ptrs": 562, "l6_file_blocks": 843}
     },
     "t_sec18": {
       "label": "本文の事実、18節",
@@ -2237,7 +2237,7 @@ meson test -C &lt;build&gt; \
     <p data-key>2行目から4行目は同じ順番です。どのブロックもすでにバッファの中にあり、何も読まれず、カウンタはそのままです。前のスライドと同じ行き来ですが、切り替えはずっと少なくなります。</p>
     <p data-key data-rpr>実際のケースです。ブロック読み取りは<span data-v="pool.read.{A3.before}" data-fmt="big"></span> -&gt; <span data-v="pool.read.{A3.after}" data-fmt="big"></span>、時間は<span data-v="pool.ms.{A3.before}" data-fmt="dur"></span> -&gt; <span data-v="pool.ms.{A3.after}" data-fmt="dur"></span>で、<span data-v="pool.ms.{A3.before}/pool.ms.{A3.after}" data-fmt="x1"></span>倍速くなります。</p>
     <p data-rpr>なぜでしょうか。読み取りポインタは<span data-v="cases.t_sec17.facts.l5_ptrs" data-fmt="int"></span>個で、ファイルはわずか約<span data-v="cases.t_sec17.facts.l5_file_blocks" data-fmt="int"></span>ブロックです。読み取り位置がまたがるすべてのブロックにはポインタが留まっていてホールドされるので、最後のポインタが離れるまでどれも追い出されません。この高速化は、work_memの外のメモリから来ています。</p>
-    <p>ほかの一時ファイルは何もホールドしません。temp_file_extra_buffers、デフォルト<span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>のままで、以前と同じくバッファは1つです。</p>
+    <p>ほかの一時ファイルは何もホールドしません。位置のためのバッファ1つに加えて、temp_file_extra_buffers、デフォルト<span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>を持ちます。つまりバッファは2つで、以前より1つ多くなります。ハッシュ結合のbatchファイルは1つのままです。</p>
     <p>どのブロックを残し、どのバッファを再利用するのか。それが次です。</p>
     <ol class="cues">
       <li>ブロック、rのまわりの読み取り位置、バッファにある書き込み末尾、プールの空き。1バッファでの回数は灰色です</li>
@@ -2249,30 +2249,30 @@ meson test -C &lt;build&gt; \
 </section>
 <section class="slide" id="s25" data-section="6" data-loop="fix" data-turn="3" data-anim="A7" data-mode="holds" data-steps="10" data-src="t_sec9">
   <h2>ホールド：どのブロックを残すか</h2>
-  <p class="lead">読み取りポインタと書き込み末尾は今のブロックをホールド。ホールド中は再利用せず、読み手は自分のストーンを踏んで進む</p>
-  <div class="body"><svg class="anim" viewBox="0 0 1136 446" role="img" aria-label="Animation A7: resting read pointers and the write end hold their blocks; the pointer that was reading holds its block, its stone just behind it, and one more buffer has no holds; it stops, the switch drops its stone, and the pointer at the front takes over; with no stone its first new block takes the least recently used buffer, then the block it leaves becomes a stone and the next block reuses it; blocks already in buffers are passed, leaving up to two stones behind, which the next misses use oldest first; a jump takes the oldest stone and leaves none, the block left drops to no holds; the next step picks the least recently used buffer and the jump's block becomes the stone; the count is held blocks plus the extra"></svg></div>
+  <p class="lead">休止中の読み取りポインタと書き込み末尾は今のブロックをホールド。ホールド中は再利用せず、読み手は何もホールドせず自分のストーンを踏んで進む</p>
+  <div class="body"><svg class="anim" viewBox="0 0 1136 446" role="img" aria-label="Animation A7: resting read pointers and the write end hold their blocks; the reader holds nothing and walks on two stones, buffers it took; the other buffers are neutral; a miss takes the old stone that is not the reader's block, else a new buffer while the pool is below held blocks plus one plus the extra, else the old neutral; when the reader stops it holds its block and its other stone goes neutral, and the next reader unholds its block, its first stone; a block found in a buffer is borrowed and changes nothing; the walk reuses its two stones and leaves the neutral buffers alone; a jump leaves its block neutral and takes the stone left; the count is held blocks plus one for the reader plus the extra"></svg></div>
   <aside class="notes">
-    <p>縮小したファイルで、<span data-v="replays.A7.blocks"></span>ブロック、この再現では追加バッファが2つです。ポインタ2と書き込み末尾はそれぞれのブロックに留まっていて、先頭のポインタ<span data-v="replays.A7.active"></span>も同じです。ホールドはそれぞれ1つです。ポインタ1は読み進めてきました。自分のブロックをホールドしていて、すぐ後ろの離れたブロックがそのストーンです。ポインタ2がずっと前に通ったブロック7にもホールドがありません。</p>
-    <p data-key>ポインタ1が止まります。ホールドはすでに止まったブロックにあるので、ホールドの呼び出しはありません。切り替えでストーンを手放し、ブロック4はホールドも印もないバッファになります。ポインタ<span data-v="replays.A7.active"></span>が引き継ぎます。</p>
-    <p data-key>自分のブロックであるブロック1から始めます。ブロック2にはストーンがないので、ホールドのないバッファのうち最も長く使われていないもの、ポインタ2の隣のブロック7のバッファを使います。古いストーンのブロック4はいま使われたばかりなので残ります。ブロック1はホールドが1から0になり、ストーンになります。ブロック3がそのストーンを使い、ブロック2がストーンになります。</p>
-    <p data-key>ブロック4はまだバッファにあるので読まず、読み手が離れた自分のブロック3が2つ目のストーンになります。次のポインタ1のブロックも読まず、ホールドは2つ。どちらも借りたブロックなので、ストーンは後ろに残ります。</p>
-    <p data-key>ここで止まって、プールを見てみましょう。バッファは6つです。ホールドのないものが3つ: 2つのストーンであるブロック2と3、そしてブロック4です。次の新しいブロック2つが古いストーンから使い、ブロック4はそのまま残ります。</p>
-    <p data-key>ブロック6はブロック2のストーンを、ブロック7はブロック3のストーンを使います。ブロック6がストーンになります。ポインタ2のブロックでホールドが2つになり、ブロック7が2つ目のストーンになります。</p>
-    <p data-key>ブロック9と10が2つのストーンを使い、ブロック9がストーンになります。最初の新しいブロックの後、この歩みは自分のバッファ以外を何も使っていません。ブロック4はまだ残っています。</p>
-    <p data-key>ここでブロック<span data-v="replays.A7.jump"></span>へ戻ってジャンプします。ストーンのバッファを使い、ストーンは残りません。ホールドがブロック10を離れるので、ブロック10はホールドのないただのバッファになります。ジャンプが続けば、ただのLRUです。</p>
-    <p data-key>ジャンプした所から1つ進みます。ストーンがないので、最も長く使われていないブロック4のバッファを選び、読み手が自分で読み込んだジャンプ先のブロックがストーンになります。ここからはまた自分のバッファで歩きます。</p>
-    <p data-key>プールは、ホールドされたブロックに追加分を足した数まで拡張します。追加分は設定temp_file_extra_buffersで、デフォルトは<span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>です。読み取りポインタがばらばらに留まっているときは読み取りポインタ数 + 2で、ブロックを共有しているときはそれより少なくなります。プールはホールドが必要とする分だけ拡張し、上限はなく、ホールドが減ってもバッファは解放しません。ストーンは追加バッファの枠を使うので、増えません。別のポインタに切り替えるか、読み取りと書き込みが切り替わると、ストーンをすべて手放します。何もホールドしないファイルは、以前と同じくバッファを1つのままにします。なぜストーンか: ただのLRUでは、隣のブロックを歩くアクセスがホールドのないバッファを全部使い回し、他の側が戻ってくるブロックまで押し出す。ストーンはその歩みを自分のバッファに閉じ込め、散らばったアクセスにはLRUがそのまま働く。 ストーンを求めるのはWindowAggだけである。読み取りポインタが交代でアクセスするからである。マージ結合の下のMaterialのように読む側が1つのストアは、ただのLRUのままである。markへ戻ると、通ったばかりのブロックを再び歩くからである。</p>
+    <p>縮小したファイルです。<span data-v="replays.A7.blocks"></span>ブロック、追加バッファ2つ。ポインタ<span data-v="replays.A7.active"></span>、ポインタ2、書き込み末尾は休止していて、それぞれホールド1です。ポインタ1は2つのストーン、ブロック4と5の上で読み進めています。ブロック7は中立です。ミスは、読み手のブロックでない古いストーンを取り、なければ古い中立を取ります。</p>
+    <p data-key>ポインタ1が止まり、ブロック5をホールドします。そのストーン4は使用時刻を保ったまま中立になります。ポインタ<span data-v="replays.A7.active"></span>はブロック1のホールドを解除します。読み込みなしで、すぐにそのストーンになります。</p>
+    <p data-key>ブロック2：読み手のストーンしかないので、古い中立、7のものを取ります。ブロック3：古いストーン、1のものです。</p>
+    <p data-key>ブロック4と5は借りるだけです。読み込みなしで、何も変わりません。</p>
+    <p data-key>借りたブロックの上では、2つのストーンはどちらも空いています。ストーンは2つのバッファのリストであって、読み手の隣のブロックではありません。</p>
+    <p data-key>ブロック6と7が2つのストーンを取ります。ブロック8は借りるだけです。</p>
+    <p data-key>ブロック9と10も同じです。歩くあいだ、ブロック4には一度も触れません。</p>
+    <p data-key>ブロック<span data-v="replays.A7.jump"></span>へのジャンプ：ブロック10は使用時刻を保ったまま中立になり、ミスは残ったストーン、9のものを取ります。</p>
+    <p data-key>ブロック3：読み手のストーンしかないので、古い中立、4のものを取ります。ジャンプは中立バッファを1つ使い、歩くときは使いません。</p>
+    <p data-key>プール：ホールドされたブロック + 1 + 追加分 (デフォルト<span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>)、読み取りポインタ + 2。新しいバッファを作るのは、取れるストーンがないときだけです。ホールドのないファイルはバッファ2つで、以前より1つ多くなります。ストーンはWindowAggだけで、追加が1ならLRUとして働きます。</p>
     <ol class="cues">
-      <li>留まっているポインタと書き込み末尾が自分のブロックをホールドします。ptr 1は読み進めてきて、すぐ後ろがそのストーン。ブロック7はホールドなし</li>
-      <li>ptr 1が止まります：ホールドの呼び出しなし。切替でストーンを手放す。ptr <span data-v="replays.A7.active"></span>が引き継ぎます</li>
-      <li>ストーンなし: 最も長く使われていないブロック7のもの。古いストーンは残る。ブロック1がストーンになり、ブロック3が使う</li>
-      <li>ブロック4と5はバッファ内: ブロック3が2つ目のストーン。ptr 1のブロックはホールド2</li>
-      <li>停止：バッファの状態。2つのストーンが古い順に次、ブロック4はそのまま</li>
-      <li>2つのストーンを使う。ptr 2のブロックを過ぎ、またストーン2つ</li>
-      <li>また2つのストーン。ブロック4は押し出されない</li>
-      <li>ジャンプ: ストーンのバッファ、ストーンなし。離れたブロックはホールド0</li>
-      <li>ジャンプ後の1歩: 最も長く使われていないブロック4のもの。ジャンプ先がストーン</li>
-      <li>数：ホールドされたブロック + 追加分。ルール。ストーンはWindowAggだけ</li>
+      <li>休止中のポインタと書き込み末尾が自分のブロックをホールド。ptr 1は2つのストーン、ブロック4と5で読み進める。ブロック7は中立。ミス：古いストーン、なければ古い中立</li>
+      <li>ptr 1が停止：ブロック5をホールドし、ブロック4は中立に。ptr <span data-v="replays.A7.active"></span>はブロック1のホールドを解除、読み込みなしですぐにそのストーン</li>
+      <li>読み手のストーンだけ：ブロック2は古い中立、7のものを取る。ブロック3は古いストーン、1のもの</li>
+      <li>ブロック4と5は借りるだけで読み込みなし。ストーンは2と3のまま</li>
+      <li>プール：借りたブロックの上では2つのストーンとも空き。ブロック4は中立</li>
+      <li>ブロック6と7が2つのストーンを取る。ptr 2のブロックは借りるだけ</li>
+      <li>ブロック9と10も同じ。ブロック4は押し出されない</li>
+      <li>ジャンプ：ブロック10は中立に。ブロック2は残ったストーン、9のものを取る</li>
+      <li>ステップ：読み手のストーンだけなので、古い中立、4のもの。またストーン2つ</li>
+      <li>数：ホールドされたブロック + 1 + 追加分。ルール。ストーンはWindowAggだけ</li>
     </ol>
   </aside>
 </section>
@@ -2286,21 +2286,21 @@ meson test -C &lt;build&gt; \
         <tr><td>位置インデックス</td><td class="g3-in">work_memの中</td>
           <td>エントリごとに8バイト。予算が満ちると間引くので、超えない</td></tr>
         <tr><td>tuplestoreファイルのバッファプール</td><td class="g3-out">work_memの外</td>
-          <td>ホールド中のブロックごとに1バッファ + temp_file_extra_buffers（デフォルト<span data-v="cases.t_sec9.facts.guc_default"></span>）：離れて休止時はポインタ数 + 2。上限なし、休止ポインタごとに8KB</td></tr>
+          <td>ホールド中のブロックごとに1バッファ + 読み手に1 + temp_file_extra_buffers（デフォルト<span data-v="cases.t_sec9.facts.guc_default"></span>）：離れて休止時はポインタ数 + 2。上限なし、休止ポインタごとに8KB</td></tr>
         <tr><td>ハッシュ結合のbatchファイル</td><td class="g3-out">work_memの外</td>
           <td>ハッシュ結合の計上どおり1ファイル1バッファ：<span data-stage="0006"></span></td></tr>
       </tbody>
     </table>
     <div class="callout">BufFileのバッファはもともとwork_memに計上されていない。新しいのは、1ファイルが持てる数。
-      <span class="sub">ほかの一時ファイルは何もホールドせず、temp_file_extra_buffers（デフォルト<span data-v="cases.t_sec9.facts.guc_default"></span>）のまま以前どおりファイルごとに1バッファ。</span>
+      <span class="sub">ほかの一時ファイルは何もホールドせず、1 + temp_file_extra_buffers（デフォルト<span data-v="cases.t_sec9.facts.guc_default"></span>）を持つ。ファイルごとに2バッファで、以前より1つ多い。</span>
     </div>
   </div>
   <aside class="notes">
     <p>メモリの疑問です。</p>
     <p>位置インデックスはwork_memの中にあり、間引きによってそこにとどまります。</p>
-    <p>バッファプールは、BufFileのバッファがずっとそうだったように、work_memの外にあります。tuplestoreの場合、ホールドされたブロック1つにつきバッファ1つと追加分で、読み取りポインタがばらばらに留まっているときは読み取りポインタ数プラス2です。上限はありません。クエリが作る読み取りポインタに応じて増え、1つにつき8 KBです。</p>
+    <p>バッファプールは、BufFileのバッファがずっとそうだったように、work_memの外にあります。tuplestoreの場合、ホールドされたブロック1つにつきバッファ1つ、読み手に1つ、それに追加分で、読み取りポインタがばらばらに留まっているときは読み取りポインタ数プラス2です。上限はありません。クエリが作る読み取りポインタに応じて増え、休止中の読み取りポインタ1つにつき8KBです。</p>
     <p>ハッシュ結合のbatchファイルは、それぞれバッファ1つです。</p>
-    <p>work_memの外のメモリを許容できるかどうかは、レビュアーが決めることです（スライド36）。</p>
+    <p>work_memの外のメモリを許容できるかどうかは、レビュアーが決めることです（スライド38）。</p>
   </aside>
 </section>
 <section class="slide" id="s27" data-section="6" data-loop="fix" data-turn="3" data-src="t_sec10">
@@ -2682,7 +2682,7 @@ meson test -C &lt;build&gt; \
           <tr><td><span class="id">W5</span> ランダム距離の lag</td><td><span class="warm">コスト、設定任せ</span></td>
             <td>ホールドは既知の位置だけを守るので、ランダムなlagはブロックを読み直す。追加バッファを少し増やせば減る</td></tr>
           <tr><td><span class="id">W4</span> <span class="id">M1</span> 離れてから先頭に戻る</td><td><span class="warm">コスト、許容</span></td>
-            <td>ホールドはポインタとともに先へ移るので、先頭は再び読まれる。それでもベースラインよりはるかに少ない読み取り</td></tr>
+            <td>読み手は歩くあいだ何もホールドしないので、先頭は残らず再び読まれる。それでもベースラインよりはるかに少ない読み取り</td></tr>
           <tr><td><span class="id">T3</span>、<span data-stage="0008"></span>の時点</td><td><span class="good">無関係</span></td>
             <td>そのコミットのコードは経路上にない。T3はOSのページキャッシュに書くだけで、時間はコミットに関係なく大きく揺れる</td></tr>
         </tbody>
@@ -2699,7 +2699,7 @@ meson test -C &lt;build&gt; \
   </div>
   <aside class="notes">
     <p>各コミットの主張を測定と照らし合わせ、すべて確認されました。誤った結果はありません。各ケースは、それが実行されるすべての時点で1つの結果digestを返しました。</p>
-    <p>ホールドのルールにはコストがあります。ホールドが守るのは既知の位置だけです。ランダムな距離のlagであるW5はブロックを読み直し、デフォルトで<span data-v="cases.W5.read.0011" data-fmt="big"></span>回の読み取りです。それは設定に任せます。追加バッファを<span data-v="cases.t_sec18.facts.w5_extra_setting" data-fmt="int"></span>にすると、読み取りは<span data-v="cases.t_sec18.facts.w5_extra_reads" data-fmt="big"></span>です。W4とM1は離れていって、それから先頭に戻ってきます。ホールドはポインタとともに先へ移っているので、先頭はもう一度読まれます。これは受け入れます。W4はいまも<span data-v="cases.W4.read.0011" data-fmt="big"></span>ブロックを読みますが、ベースラインでは<span data-v="cases.W4.read.0002" data-fmt="big"></span>でした。</p>
+    <p>ホールドのルールにはコストがあります。ホールドが守るのは既知の位置だけです。ランダムな距離のlagであるW5はブロックを読み直し、デフォルトで<span data-v="cases.W5.read.0011" data-fmt="big"></span>回の読み取りです。それは設定に任せます。追加バッファを<span data-v="cases.t_sec18.facts.w5_extra_setting" data-fmt="int"></span>にすると、読み取りは<span data-v="cases.t_sec18.facts.w5_extra_reads" data-fmt="big"></span>です。W4とM1は離れていって、それから先頭に戻ってきます。読み手は歩くあいだ何もホールドしないので、先頭は残らず、もう一度読まれます。これは受け入れます。W4はいまも<span data-v="cases.W4.read.0011" data-fmt="big"></span>ブロックを読みますが、ベースラインでは<span data-v="cases.W4.read.0002" data-fmt="big"></span>でした。</p>
     <p>1つの段階が性能劣化に見えました。ポータルのコミットでのT3で、<span data-v="cases.T3.ms.0007" data-fmt="dur"></span> -&gt; <span data-v="cases.T3.ms.0008" data-fmt="dur"></span>ですが、そのコミットのコードはその経路上にありません。T3は書き込むだけで、ページキャッシュへ毎秒約3ギガバイトを書き込み、その時間はコミットに関係なく、約<span data-v="cases.t3_alt.facts.swing_lo_ms" data-fmt="int"></span>から<span data-v="cases.t3_alt.facts.swing_hi_ms" data-fmt="int"></span>ミリ秒まで大きく揺れます。</p>
     <p>測らなかったこと。すべては1台のmacOSマシンで、一時ファイルがページキャッシュにある状態で実行しました。Linuxなし、実ディスクなしです。</p>
   </aside>
@@ -2755,14 +2755,14 @@ meson test -C &lt;build&gt; \
       <div class="box">
         <h3>決めたこと</h3>
         <ul class="list" style="font-size:17px">
-          <li><b>ホールドは既知の位置だけ：</b>読み取りポインタと書き込み末尾</li>
+          <li><b>ホールドは既知の位置だけ：</b>休止中の読み取りポインタと書き込み末尾</li>
           <li><b>ランダムアクセスは設定に任せる：</b>W5にはtemp_file_extra_buffers、デフォルト<span data-v="cases.t_sec9.facts.guc_default"></span></li>
           <li><b>離れて戻る（W4、M1）：</b>先頭は残さず、読み直しを許容</li>
-          <li><b>新ブロックをホールドしてから旧を解放：</b>直前のブロックが古いものより長く残り、1つ戻ると見つかる</li>
+          <li><b>読み手は何もホールドせず、2つのストーンの上を歩く：</b>直前のブロックはその1つで、1つ戻ると見つかる</li>
         </ul>
         <h3>レビュアーに決めていただくこと</h3>
         <ul class="list" style="font-size:17px">
-          <li><b>プールはwork_memの外、上限なし：</b>ホールド中のブロックごとに1バッファ + 追加分</li>
+          <li><b>プールはwork_memの外、上限なし：</b>ホールド中のブロックごとに1バッファ + 読み手に1 + 追加分</li>
           <li><b>インデックスがwork_memの残りを埋める</b>：あふれた時点で、seekがなくても</li>
         </ul>
       </div>
@@ -2778,8 +2778,8 @@ meson test -C &lt;build&gt; \
     </div>
   </div>
   <aside class="notes">
-    <p>ホールドのルールについて決めたことです。ホールドが守るのは既知の位置だけです。W5のようなランダムアクセスは、temp_file_extra_buffers、デフォルト<span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>に任せます。W4とM1のように、離れていって先頭に戻るものは先頭を読み直しますが、それは受け入れます。新しいブロックは古いブロックを解放する前にホールドされます。ですから、離れたばかりのブロックはそれより古いものよりも優先してバッファに残り、後ろへの1ステップでそれが見つかります。</p>
-    <p>レビュアーへ。プールのバッファはwork_memの外にあり、上限がありません。ホールドされたブロックごとに1つと追加分で、読み取りポインタがばらばらに留まっているときは、ファイルごとに読み取りポインタ数プラス2です。そしてインデックスは、何もseekしない場合でも、あふれた時点でwork_memの残りを埋めます。</p>
+    <p>ホールドのルールについて決めたことです。ホールドが守るのは既知の位置だけです。W5のようなランダムアクセスは、temp_file_extra_buffers、デフォルト<span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>に任せます。W4とM1のように、離れていって先頭に戻るものは先頭を読み直しますが、それは受け入れます。読み手は何もホールドせず、2つのストーンの上を歩きます。ですから、離れたばかりのブロックはバッファに残り、後ろへの1ステップでそれが見つかります。</p>
+    <p>レビュアーへ。プールのバッファはwork_memの外にあり、上限がありません。ホールドされたブロックごとに1つ、読み手に1つ、それに追加分で、読み取りポインタがばらばらに留まっているときは、ファイルごとに読み取りポインタ数プラス2です。そしてインデックスは、何もseekしない場合でも、あふれた時点でwork_memの残りを埋めます。</p>
     <p>レシピです。まず下にあるものを直すこと。修正の前に物差しを作ること。時計だけでなく、件数を読むこと。1つずつ直し、同じ物差しをもう一度走らせること。そして、すべての改善がどこから来たのかを問うことです。</p>
   </aside>
 </section>
@@ -2838,10 +2838,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     '4': { name: '1周目: 位置インデックス', tag: '1周目: 位置インデックス', start: 16.92 },
     '5': { name: '2周目: 後方読み取り', tag: '2周目: 後方読み取り', start: 22.33 },
     '6': { name: '3周目: バッファプール', tag: '3周目: バッファプール', start: 26.67 },
-    '7': { name: '4周目: 利用側', tag: '4周目: 利用側', start: 39.67 },
-    '8': { name: '事後分析とまとめ', tag: '事後分析', start: 42.5 }
+    '7': { name: '4周目: 利用側', tag: '4周目: 利用側', start: 41.08 },
+    '8': { name: '事後分析とまとめ', tag: '事後分析', start: 43.92 }
   };
-  var TALK_END = 49.42;   /* planned end, minutes (script.en.md est total) */
+  var TALK_END = 52.75;   /* planned end, minutes (script.en.md est total) */
   var LOOP = ['measure', 'observe', 'fix', 'confirm'];
 
   var DATA = JSON.parse(document.getElementById('deck-data').textContent);
@@ -5494,28 +5494,28 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   /* ------------------------------------------------------------------
      Animation A7 (s25): the BufFile pool, the tuplestore holds and the
      stones, one scaled-down replay with replays.A7.extra extra buffers.
-     The rules (CF 7767): a held buffer is never reused; a block not in a
-     buffer gets a new buffer while the pool has fewer than (buffers held)
-     + extra, else the oldest stone, else the least recently used buffer
-     with holds 0.  The walk keeps as a stone the block of its own it
-     leaves for an adjacent one, up to two; a block found in another
-     buffer is borrowed and never becomes one.  A jump takes the oldest
-     stone and leaves none; a pointer switch drops them all.  Only
-     WindowAgg's tuplestore uses stones.
-     An idle read pointer holds the block it rests in; the one reading
-     holds the block it is in: the buffer comes first, then the hold moves.
-     mode "holds" (10), one key point per step: 1 the resting read
-     pointers and the write end hold their blocks; the pointer reading so
-     far holds its block, its stone just behind it, and block 7 with no
-     holds  2 it stops: its stone is dropped; the pointer at the front
-     takes over  3 block 1 its own, block 2 the least recently used buffer
-     (block 7's), block 3 the stone at block 1  4 blocks 4 and 5 borrowed,
-     block 3 a second stone  5 a stop: the buffer state  6 the two stones
-     used, oldest first; pointer 2's block passed, two stones again
-     7 both stones again; block 4 never pushed out  8 a jump: the oldest
-     stone's buffer, no stone, the block left at holds 0  9 an adjacent
-     step after the jump: least recently used, the jump's block the stone
-     10 the count and the rule; stones in WindowAgg only.
+     The rules (CF 7767), in three grades: hold, stone, neutral.
+     A resting read pointer and the write end hold the block they are in;
+     a held buffer is never reused.  The reader holds nothing and walks on
+     two stones, buffers of its own; every other unheld buffer is neutral.
+     A block not in a buffer takes the old stone that is not the reader's
+     block, else a new buffer while the pool has fewer than (buffers held)
+     + 1 + extra, else the old neutral (least recently used); the block
+     read in becomes a stone.  A block found in a buffer is borrowed and
+     changes nothing.  When the reader stops it holds its block and its
+     other stone goes neutral, keeping its last use; the next reader
+     unholds its block, which is its first stone at once.  A jump leaves
+     its block neutral, keeping its last use, and the miss takes the stone
+     left.  Only WindowAgg's tuplestore uses stones.
+     mode "holds" (10), one key point per step: 1 the grades; ptr 1 on two
+     stones, block 7 neutral; the pool in the order a miss looks  2 ptr 1
+     stops: it holds block 5, block 4 goes neutral; ptr 0 unholds block 1,
+     its stone  3 block 2 the old neutral (block 7's), block 3 the old
+     stone (block 1's)  4 blocks 4 and 5 borrowed  5 the pool: both stones
+     free on a borrowed block  6 blocks 6 and 7 the two stones; ptr 2's
+     block borrowed  7 blocks 9 and 10 the same; block 4 never pushed out
+     8 a jump: block 10 neutral, block 2 the stone left (block 9's)
+     9 a step: the old neutral (block 4's)  10 the count and the rule.
      Every count and verdict is the simulation's.
      ------------------------------------------------------------------ */
   Deck.anim('A7', {
@@ -5533,6 +5533,8 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       function clamp(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
       function ease(x) { x = clamp(x); return x * x * (3 - 2 * x); }
       function pname(i) { return i < 0 ? '書込末尾' : 'ptr ' + i; }
+      /* the words shown for a grade and for the order inside one */
+      var G = { hold: { t: 'ホールド' }, stone: { t: 'ストーン' }, neutral: { t: '中立' }, older: { t: '古い' }, newer: { t: '新しい' } };
 
       /* checks: every holder in its own block; the walks go forward */
       var own = {};
@@ -5546,7 +5548,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       if (J < 0 || J + 1 >= W - 1) throw new Error('replays.A7: the jump goes far back from where the walk ends');
 
       /* ---- BufFile pool, stone and tuplestore holds ---- */
-      var S = { bufs: [], use: 0, reads: 0, held: [], wheld: -1, active: SPARE_BEHIND, stones: SPARE.slice(), walk: PT[SPARE_BEHIND], own: true };
+      var S = { bufs: [], use: 0, reads: 0, held: [], wheld: -1, active: SPARE_BEHIND, stones: SPARE.concat([PT[SPARE_BEHIND]]), walk: PT[SPARE_BEHIND] };
       function find(b) { for (var i = 0; i < S.bufs.length; i++) if (S.bufs[i].blk === b) return i; return -1; }
       function addBuf(b, holds) {
         S.use++;
@@ -5559,36 +5561,51 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       function stoneList(a) { return a.join(', '); }
       function nheld() { var n = 0; S.bufs.forEach(function (x) { if (x.holds) n++; }); return n; }
       function access(b) {
-        var i = find(b), filled = i < 0, ev = { blk: b, rule: '', held: [], allow: nheld() + EXTRA, nb: S.bufs.length, prev: S.walk, stones0: S.stones.slice() };
-        var walking = b !== S.walk, adj = S.walk >= 0 && (b === S.walk + 1 || b === S.walk - 1);
-        ev.jump = walking && !adj;
+        var i = find(b), filled = i < 0, from = S.walk;
+        var step = from >= 0 && (b === from + 1 || b === from - 1);
+        var ev = { blk: b, rule: '', held: [], allow: nheld() + 1 + EXTRA, nb: S.bufs.length, prev: from, stones0: S.stones.slice() };
+        ev.jump = b !== from && !step;
+        if (ev.jump && isStone(from)) { dropStone(from); ev.left = from; }   /* the block left goes neutral, keeping its use */
+        ev.nst = S.stones.length;
         if (filled) {
-          if (S.bufs.length < ev.allow) { i = addBuf(-1, 0); ev.rule = 'new'; ev.from = -1; }
+          var take = -1;                                /* the old stone, not the reader's block */
+          S.stones.forEach(function (x) { if (take < 0 && x !== from) take = x; });
+          if (take < 0 && S.bufs.length < ev.allow) { i = addBuf(-1, 0); ev.rule = 'new'; ev.from = -1; }   /* no stone: a new buffer while there is room */
           else {
-            var s = -1, sk = 2;
+            ev.pre = poolRows();
             for (var j = 0; j < S.bufs.length; j++) {
-              var x = S.bufs[j], k = S.stones.indexOf(x.blk);
+              var x = S.bufs[j];
               if (x.holds) { ev.held.push(j); continue; }
-              if (k >= 0) { if (k < sk) { s = j; sk = k; } }
-              else if (i < 0 || x.lu < S.bufs[i].lu) i = j;
+              if (take < 0 && !isStone(x.blk) && (i < 0 || x.lu < S.bufs[i].lu)) i = j;
             }
-            if (s >= 0) { i = s; ev.rule = 'stone'; } else ev.rule = 'lru';
+            if (take >= 0) { i = find(take); ev.rule = 'stone'; } else ev.rule = 'lru';
             ev.from = S.bufs[i].blk;
             dropStone(ev.from);
           }
           S.bufs[i].blk = b; S.bufs[i].holds = 0;
           S.reads++;
-        }
-        if (walking && !adj) { S.stones = []; S.own = filled || S.walk < 0; }   /* a new walk starts on its own block */
-        else if (walking) {
-          var own2 = filled;
-          if (isStone(b)) { dropStone(b); own2 = true; }   /* stepping back onto a stone */
-          if (S.own) addStone(S.walk);
-          S.own = own2;
-        }
-        if (walking) S.walk = b;
+          addStone(b);                                   /* the block read in: the new stone */
+        } else if (b !== from && isStone(b)) { dropStone(b); S.stones.push(b); }   /* back onto a stone: the new one */
+        S.walk = b;
         S.use++; S.bufs[i].lu = S.use; ev.buf = i; ev.stones = S.stones.slice();
         return ev;
+      }
+      /* the pool in the order a miss looks at it: stones, neutral, held */
+      function poolRows() {
+        var st = [], ne = [], hd = [], r = [];
+        S.bufs.forEach(function (x) { if (x.blk < 0) return; if (x.holds) hd.push(x); else if (isStone(x.blk)) st.push(x); else ne.push(x); });
+        st.sort(function (a, b) { return S.stones.indexOf(a.blk) - S.stones.indexOf(b.blk); });
+        ne.sort(function (a, b) { return a.lu - b.lu; });
+        hd.sort(function (a, b) { return a.blk - b.blk; });
+        st.forEach(function (x, k) {
+          var mine = x.blk === S.walk ? '、読み手のブロック' : '';
+          r.push({ blk: x.blk, grade: G.stone.t, c: 'wrm', why: mine ? (st.length > 1 ? G.newer.t : '唯一') + mine + ': 保持' : k === 0 ? '古い: ミスが取る' : G.newer.t });
+        });
+        ne.forEach(function (x, k) {
+          r.push({ blk: x.blk, grade: G.neutral.t, c: 'mut', why: k === 0 ? (ne.length > 1 ? '古い: ' : '') + 'ストーンを取らないとき' : k === ne.length - 1 ? G.newer.t : '' });
+        });
+        hd.forEach(function (x) { r.push({ blk: x.blk, grade: G.hold.t + x.holds, c: 'acc', why: holdersOf(x.blk).map(pname).join(', ') + ': 再利用しない' }); });
+        return r;
       }
       function holdersOf(b) {
         var i = find(b), out = [];
@@ -5607,15 +5624,15 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         return h;
       }
 
-      /* start: the neutral buffer(s) oldest, then the resting holders; the
-         pointer that read last used its stone, then its block, most recently */
+      /* start: the neutral buffer(s) used first, then the resting holders;
+         the reader took its stones last: block SPARE, then its block */
       var pos = PT.slice();
       NEU.forEach(function (b) { addBuf(b, 0); });
-      PT.forEach(function (b, i) { S.held[i] = b; if (i !== SPARE_BEHIND) addBuf(b, 1); });
+      PT.forEach(function (b, i) { S.held[i] = i === SPARE_BEHIND ? -1 : b; if (i !== SPARE_BEHIND) addBuf(b, 1); });
       S.wheld = W; addBuf(W, 1);
       SPARE.forEach(function (b) { addBuf(b, 0); });
-      addBuf(PT[SPARE_BEHIND], 1);               /* the pointer that read last is still the active one */
-      if (S.bufs.length !== nheld() + EXTRA) throw new Error('replays.A7: the pool must start full (held + extra)');
+      addBuf(PT[SPARE_BEHIND], 0);               /* the pointer that read last is still reading: it holds nothing */
+      if (S.bufs.length !== nheld() + 1 + EXTRA) throw new Error('replays.A7: the pool must start full (held + 1 + extra)');
 
       /* ---- the story ---- */
       var evs = [];
@@ -5626,21 +5643,20 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           evs.push({ m: m, st: st, t0: t0 + u * i, t1: t0 + u * (i + 1), kind: 'walk', blk: b });
       }
       var P1 = PT[SPARE_BEHIND], P2 = PT.filter(function (b, i) { return i !== A && i !== SPARE_BEHIND; })[0];
-      evs.push({ m: 0, st: 2, t0: 0.2, t1: 0.3, kind: 'stop', next: A });         /* the reader takes over; the stone is dropped */
-      walk(0, 3, PT[A] - 1, PT[A] + 2, 0, 1);                                     /* its own block, then no stone: least recently used; the stone */
-      walk(0, 4, PT[A] + 2, P1, 0, 1);                                            /* the stone carried; a resting pointer's block */
+      evs.push({ m: 0, st: 2, t0: 0.2, t1: 0.3, kind: 'stop', next: A });         /* ptr 1 holds; its other stone goes neutral; ptr 0 takes over */
+      walk(0, 3, PT[A], PT[A] + 2, 0, 1);                                         /* only the reader's stone: the old neutral; then the old stone */
+      walk(0, 4, PT[A] + 2, P1, 0, 1);                                            /* borrowed: a neutral buffer, a resting pointer's block */
       evs.push({ m: 0, st: 5, t0: 0, t1: 0, kind: 'tails' });                     /* stop: the buffer state */
-      walk(0, 6, P1, P2, 0, 1);                                                   /* the far stone; buffers passed on the way */
-      walk(0, 7, P2, W - 1, 0, 1);                                                /* the stone again, then least recently used */
-      evs.push({ m: 0, st: 8, t0: 0, t1: 1, kind: 'walk', blk: J });              /* a jump */
-      evs.push({ m: 0, st: 9, t0: 0, t1: 1, kind: 'walk', blk: J + 1 });          /* an adjacent step after it */
+      walk(0, 6, P1, P2, 0, 1);                                                   /* the two stones; a resting pointer's block borrowed */
+      walk(0, 7, P2, W - 1, 0, 1);                                                /* the two stones again */
+      evs.push({ m: 0, st: 8, t0: 0, t1: 1, kind: 'walk', blk: J });              /* a jump: its block neutral, the stone left */
+      evs.push({ m: 0, st: 9, t0: 0, t1: 1, kind: 'walk', blk: J + 1 });          /* a step: only the reader's stone, the old neutral */
 
       var AT = 0.22, SL0 = 0.55, SL1 = 0.78;
       var cur = PT[SPARE_BEHIND], base = null, hide = false;
-      var bx = null, slide = null, pulse = null, lines = [], marks = {}, table = null, lastWalk = false, tails = null;
+      var bx = null, slide = null, pulse = null, lines = [], marks = {}, lastWalk = false, pool = null, quiet = false;
       var disp = {};     /* buffer -> holds shown before the move's hold and unhold land */
       function stoneLine(ev) {
-        if (ev.jump) return '   ジャンプ後はストーンなし';
         if (stoneList(ev.stones) === stoneList(ev.stones0)) return ev.stones.length ? '   ストーンはそのまま: ブロック ' + stoneList(ev.stones) : '';
         return ev.stones.length ? '   ストーンは今: ブロック ' + stoneList(ev.stones) : '   今はストーンなし';
       }
@@ -5653,79 +5669,86 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           if (s < AT) { bx = cur + (e.blk - cur) * ease(s / AT); return; }
           bx = null;
           cur = e.blk; pos[S.active] = cur;
-          var ev = access(e.blk);
-          var old = holdBlock(S.active, e.blk);   /* order: the buffer first, then the hold */
+          var ev = access(e.blk);                 /* the reader holds nothing: no hold, no unhold */
           if (!now) return;
-          /* shown in the code's order (follow_block): the new block is in a
-             buffer while the old one is still held, then hold, then unhold */
-          var tH = ev.rule ? SL1 + (1 - SL1) * 0.35 : AT + 0.15;
           var tU = ev.rule ? SL1 + (1 - SL1) * 0.7 : 0.65;
-          if (old !== -2) {
-            var ni = find(e.blk), oj = old >= 0 ? find(old) : -1;
-            if (s < tH && ni >= 0) disp[ni] = { d: -1, drop: S.active };
-            if (s < tU && oj >= 0) disp[oj] = { d: 1, add: S.active };
-          }
           marks = {};
           if (lastWalk) lines = [];
           lastWalk = true;
-          var b = e.blk, oi = old >= 0 ? find(old) : -1, jt = ev.jump ? '、ジャンプ、元ブロック ' + ev.prev : '';
+          var b = e.blk, jt = ev.jump ? '、ジャンプ、元ブロック ' + ev.prev : '';
           if (!ev.rule) {
             marks[ev.buf] = { t: 'あり・読込なし', c: 'good' };
             if (hide) lines.push('ブロック ' + b + ': バッファ内: 読み取りなし');
             else lines.push('ブロック ' + b + ': バッファ内、読み取りなし' + jt +
-              (s >= tH ? '。ホールドする: ホールド ' + S.bufs[ev.buf].holds + ' (' + holdersOf(b).map(pname).join(', ') + ')' : '') +
-              (s >= tU && old >= 0 ? ', 続いてホールド解除: ブロック ' + old : ''));
+              (S.bufs[ev.buf].holds ? ' (ホールド: ' + holdersOf(b).map(pname).join(', ') + ')' : ''));
             if (s >= tU && stoneLine(ev)) lines.push(stoneLine(ev));
           } else {
-            if (ev.rule !== 'new' && s >= AT + 0.12) ev.held.forEach(function (k) { if (S.bufs[k].holds || (disp[k] && disp[k].d > 0)) marks[k] = { t: 'スキップ', c: 'mut' }; });
-            if (s >= AT + 0.2) marks[ev.buf] = { t: ev.rule === 'new' ? '新バッファ' : ev.rule === 'stone' ? 'ストーン -> 使用' : '-> 使用', c: ev.rule === 'stone' ? 'wrm' : 'acc' };
-            if (ev.rule === 'new') lines.push('ブロック ' + b + ': バッファになし。ホールド ' + (ev.allow - EXTRA) + ' + 追加 ' + EXTRA + ' = ' + ev.allow + ' > プール ' + ev.nb + ': 新しいバッファ');
-            else if (ev.rule === 'stone') lines.push('ブロック ' + b + ': バッファになし' + jt + '。ストーン、ブロック ' + ev.from + ' -> 使用');
-            else {
-              lines.push('ブロック ' + b + ': バッファになし' + jt + '、ストーンなし: 最も長く使われていないもの');
-              lines.push('   ホールド0、ブロック ' + ev.from + ' -> 使用');
+            quiet = s < SL1;                                /* no stone labels while a buffer moves */
+            if (!quiet && (ev.rule === 'new' || ev.stones.length > 1)) marks[ev.buf] = { t: ev.rule === 'new' ? '新バッファ' : G.newer.t, c: 'wrm' };   /* the block read in: the new stone */
+            if (ev.rule === 'new') lines.push('ブロック ' + b + ': バッファになし。ホールド ' + (ev.allow - 1 - EXTRA) + ' + 1 + 追加 ' + EXTRA + ' = ' + ev.allow + ' > プール ' + ev.nb + ': 新しいバッファ');
+            else if (ev.rule === 'stone' && !ev.jump) lines.push('ブロック ' + b + ': バッファになし。古いストーン、ブロック ' + ev.from + ' -> 使用');
+            else if (ev.rule === 'stone') {
+              lines.push('ブロック ' + b + ': バッファになし' + jt + ':');
+              lines.push('   ブロック ' + ev.left + ' は離れて中立に。残るストーン、ブロック ' + ev.from + ' -> 使用');
+            } else {
+              lines.push('ブロック ' + b + ': バッファになし' + jt + ', ' + (ev.nst ? '読み手のストーンのみ:' : 'ストーンなし:'));
+              lines.push('   古い中立、ブロック ' + ev.from + ' -> 使用');
             }
-            table = { ev: ev, s: s };
-            if (ev.rule !== 'new' && s < SL1) slide = { buf: ev.buf, from: ev.from, to: b, q: ease((s - SL0) / (SL1 - SL0)) };
+            if (ev.pre && step >= 8 && s >= AT) {
+              ev.pre.forEach(function (r) {
+                if (r.blk === ev.from) { r.use = true; r.why = ev.rule === 'stone' ? '古いストーン -> 使用' : 'ほかにストーンなし: 古い -> 使用'; }
+              });
+              pool = { rows: ev.pre, title: 'ブロック ' + b + ' がミス: プール (ミスが調べる順)' };
+            }
+            if (ev.rule !== 'new' && s < SL1) slide = { buf: ev.buf, from: ev.from, to: b, q: ease((s - SL0) / (SL1 - SL0)), stone: ev.rule === 'stone' };
             else if (s < 1) pulse = { blk: b, fr: clamp((s - SL1) / (1 - SL1)) };
           }
           if (!ev.rule || hide) return;
-          if (old >= 0 && s >= tH) { var ho = oi >= 0 ? S.bufs[oi].holds : 0; lines.push('   続いてホールド: ブロック ' + b + (s >= tU ? ', ホールド解除: ブロック ' + old + ': ホールド ' + (ho + 1) + ' -> ' + ho : '')); }
           if (s >= tU && stoneLine(ev)) lines.push(stoneLine(ev));
         } else if (e.kind === 'stop') {
-          var was = S.active, o2 = holdBlock(was, cur), st0 = stoneList(S.stones);
+          var was = S.active, st0 = stoneList(S.stones);
+          holdBlock(was, cur);                            /* it stops: it holds its block */
           S.active = e.next; cur = pos[e.next];
-          S.stones = []; S.walk = -1; S.own = false;     /* BufFileClearStone(): the switch drops the stones */
+          var rel = S.held[e.next];
+          holdBlock(e.next, -1);                          /* it reads again: it unholds its block */
+          dropStone(pos[was]);
+          var gone = S.stones.slice();                   /* its other stones go neutral, keeping their use */
+          S.stones = [rel]; S.walk = rel;               /* the block unheld: its first stone */
           if (!now) return;
           marks = {};
-          lines.push(pname(was) + ' が停止: ブロック ' + pos[was] + (o2 === -2 ? ': ホールドは既にそこにあり、ホールド呼び出しなし' : ''));
-          lines.push('切替でストーンを手放す: ブロック ' + st0 + ' のバッファは印なし。');
-          lines.push(pname(e.next) + ' が次に読む。');
+          lines.push(pname(was) + ' が停止: ブロック ' + pos[was] + ' をホールド。');
+          if (gone.length) lines.push('ほかのストーン' + (gone.length > 1 ? '、ブロック ' + stoneList(gone) + ' ->' : '、ブロック ' + gone[0] + ' ->') + ' 中立' + '.');
+          lines.push(pname(e.next) + ' が次に読む: ホールド解除、ブロック ' + rel + ' はすぐにそのストーン。');
+          marks[find(rel)] = { t: 'あり・読込なし', c: 'good' };
         } else if (e.kind === 'tails') {
           if (!now) return;
-          var z = [];
-          S.bufs.forEach(function (x, i) { if (!x.holds && x.blk >= 0) z.push(i); });
-          function rank(i) { var k = S.stones.indexOf(S.bufs[i].blk); return k >= 0 ? k : 9; }
-          z.sort(function (a, b) { return rank(a) - rank(b) || S.bufs[a].lu - S.bufs[b].lu; });
+          var nz = 0;
+          S.bufs.forEach(function (x) { if (!x.holds && x.blk >= 0) nz++; });
           marks = {};
-          z.forEach(function (i) { var k = rank(i); marks[i] = k === 0 ? { t: 'ストーン: 次', c: 'wrm' } : k < 9 ? { t: 'ストーン', c: 'wrm' } : { t: 'ホールドなし', c: 'mut' }; });
-          lines = [z.length + ' 個のバッファにホールドなし。ストーン: ブロック ' + stoneList(S.stones) + ',', '読み手が離れて残した自分のブロック。',
-            '次の新しいブロックは古いストーンから使い、', '残りのバッファはそのまま。'];
-          tails = z;
+          lines = [nz + ' バッファはホールドなし: ' + S.stones.length + ' ストーン、' + (nz - S.stones.length) + ' 中立' + '.', 'ストーン: 読み始めのブロック、次に読み込んだブロック。2つまで。',
+            'ミスは読み手のブロックでない古いストーンを取る。', 'そのストーンがなければ古い中立。'];
+          pool = { rows: poolRows(), title: 'いまのプール: ' + S.bufs.length + ' バッファ (ミスが調べる順)' };
           lastWalk = false;
         }
       });
       if (base === null) base = S.reads;
-      /* the holds 0 buffers: the stone, or no holds, marked where nothing else is said */
-      S.bufs.forEach(function (x, i) {
-        if (x.holds || marks[i] || disp[i] || x.blk < 0) return;
-        marks[i] = isStone(x.blk) ? { t: 'ストーン', c: 'wrm' } : { t: 'ホールドなし', c: 'mut' };
-      });
+      /* two or more of a grade: old and new, where nothing else is said */
+      function ends(list, c) {
+        if (list.length < 2) return;
+        [[list[0], G.older.t], [list[list.length - 1], G.newer.t]].forEach(function (q) { if (!marks[q[0]]) marks[q[0]] = { t: q[1], c: c }; });
+      }
+      if (!quiet) ends(S.stones.map(find).filter(function (i) { return i >= 0; }), 'wrm');
+      ends(S.bufs.map(function (x, i) { return i; }).filter(function (i) { var x = S.bufs[i]; return !x.holds && x.blk >= 0 && !isStone(x.blk); })
+        .sort(function (a, b) { return S.bufs[a].lu - S.bufs[b].lu; }), 'mut');
       var others = PT.map(function (b, i) { return i; }).filter(function (i) { return i !== A; });
-      if (step === 1) lines = [others.filter(function (i) { return i !== SPARE_BEHIND; }).map(pname).concat(['書き込み末尾']).join(' と ') + ' は各自のブロックで休止: ホールド 1 ずつ。同様に ' + pname(A) + ', 先頭で.',
-        pname(SPARE_BEHIND) + ' は読み進めてきた: ホールド中のブロック ' + PT[SPARE_BEHIND] + '。離れたブロック ' + SPARE[0] + ' がそのストーン。',
-        'ブロック ' + NEU.join(', ') + ' にもホールドなし: この再現の追加バッファ ' + EXTRA + ' 個。'];
-      if (step === 10) lines = ['ホールドされたバッファは再利用しない。バッファにないブロックは:', '  バッファ数 < ホールド + 追加: 新しいバッファ;', '  それ以外は最も古いストーン、次にホールド0で最も長く使われていないもの。', '隣へ進むと離れた自分のブロックがストーンになり（最大2つ）、', 'ジャンプや切替で手放す。'];
+      if (step === 1) {
+        lines = [[pname(A) + ' (先頭)'].concat(others.filter(function (i) { return i !== SPARE_BEHIND; }).map(pname), ['書き込み末尾']).join(', ') + ': 休止中、各ホールド 1。',
+          pname(SPARE_BEHIND) + ' が読み取り中: 何もホールドしない。', '自分のブロック ' + PT[SPARE_BEHIND] + ' と離れたブロック ' + SPARE[0] + ' がそのストーン。',
+          'ブロック ' + NEU.join(', ') + ' は中立: ホールドなし、ストーンでもない。',
+          'ミスは読み手のブロックでない古いストーンを取る。', 'そのストーンがなければ古い中立。'];
+        pool = { rows: poolRows(), title: 'プール: ' + S.bufs.length + ' バッファ (ミスが調べる順)' };
+      }
+      if (step === 10) lines = ['ホールドされたバッファは再利用しない。バッファにないブロックは:', '  読み手のブロックでない古いストーン。なければ新しいバッファ', '  (ホールド + 1 + 追加 未満の間)。それもなければ古い中立。', '  読み込んだブロックはストーンになる。', '  ジャンプでは離れたブロックが中立になる。', '読み手は休止するとホールドし、ほかのストーンは中立になる。'];
 
       /* ---- drawing ---- */
       var X0 = 48, X1 = 1088, CW = (X1 - X0) / NBLK, SY = 104, SH = 40, BY = 158, BH = 48, BW = CW - 10, DIP = 50;
@@ -5800,8 +5823,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"/>');
           o.push('<text x="' + x + '" y="' + (y + 29) + '" text-anchor="middle" class="lbl mut" style="font-size:14px">バッファ</text>');
         } else {
-          o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"' + (n ? '' : ' stroke-dasharray="5 3"') + (!n && isStone(bf.blk) && i !== moving ? ' style="stroke:var(--warm-fg);stroke-width:2"' : '') + '/>');
-          o.push('<text x="' + x + '" y="' + (y + (n ? 20 : 29)) + '" text-anchor="middle" class="lbl' + (n ? ' acc' : '') + '" style="font-size:15px;font-weight:600">ホールド' + n + '</text>');
+          o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"' + (n ? '' : ' stroke-dasharray="5 3"') + (!n && (i === moving ? slide.stone : isStone(bf.blk)) ? ' style="stroke:var(--warm-fg);stroke-width:2"' : '') + '/>');
+          var gs = !n && (i === moving ? slide.stone : isStone(bf.blk));   /* a stone moves on as a stone */
+          var gr = n ? G.hold.t + n : gs ? G.stone.t : G.neutral.t;
+          o.push('<text x="' + x + '" y="' + (y + (n ? 20 : 29)) + '" text-anchor="middle" class="lbl' + (n ? ' acc' : (gs ? ' wrm' : ' mut')) + '" style="font-size:15px;font-weight:600">' + gr + '</text>');
           var wt = '(' + hs.map(pname).join(', ') + ')';
           if (n) o.push('<text x="' + x + '" y="' + (y + 39) + '" text-anchor="middle" class="lbl acc" style="font-size:' + (wt.length > 12 ? 10 : 12) + 'px">' + esc(wt) + '</text>');
         }
@@ -5813,34 +5838,32 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         lines.forEach(function (t, i) {
           o.push('<text x="' + X0 + '" y="' + (290 + i * 28) + '" class="lbl" style="font-size:17px;white-space:pre' + '' + '">' + esc(t) + '</text>');
         });
-        if (tails) {
-          /* the buffer state: every buffer, its block, its holds, and why */
-          var BX = 620, BR = 1088, rows = S.bufs.map(function (x, i) { return i; }).sort(function (a, b) { return S.bufs[a].blk - S.bufs[b].blk; });
-          var g6 = '<rect x="' + (BX - 16) + '" y="258" width="' + (BR - BX + 32) + '" height="' + (44 + rows.length * 23) + '" rx="8" class="panel"/>';
-          g6 += '<text x="' + BX + '" y="281" class="lbl" style="font-size:15px;font-weight:600">現在のプール: ' + S.bufs.length + ' 個</text>';
-          rows.forEach(function (i, k) {
-            var x = S.bufs[i], y = 305 + k * 23, why;
-            if (x.holds) why = holdersOf(x.blk).map(function (h) { return h === S.active ? pname(h) + ' (読み取り中)' : pname(h); }).join(', ');
-            else why = S.stones.indexOf(x.blk) === 0 ? '最も古いストーン: 次に使う' : isStone(x.blk) ? 'ストーン: その次' : 'ホールドなし、ストーンでない';
-            g6 += '<text x="' + BX + '" y="' + y + '" class="lbl mono" style="font-size:14px">ブロック ' + x.blk + '</text>';
-            g6 += '<text x="' + (BX + 90) + '" y="' + y + '" class="lbl' + (x.holds ? ' acc' : '') + '" style="font-size:14px;font-weight:600">ホールド' + x.holds + '</text>';
-            g6 += '<text x="' + (BX + 170) + '" y="' + y + '" class="lbl' + (x.holds ? '' : (isStone(x.blk) ? ' wrm' : ' mut')) + '" style="font-size:14px">' + esc(why) + '</text>';
+        if (pool) {
+          /* the pool in the order a miss looks at it: grade, block, why */
+          var BX = 620, BR = 1088;
+          var g6 = '<rect x="' + (BX - 16) + '" y="258" width="' + (BR - BX + 32) + '" height="' + (44 + pool.rows.length * 23) + '" rx="8" class="panel"/>';
+          g6 += '<text x="' + BX + '" y="281" class="lbl" style="font-size:15px;font-weight:600">' + esc(pool.title) + '</text>';
+          pool.rows.forEach(function (r, k) {
+            var y = 305 + k * 23, fw = r.use ? ';font-weight:700' : '';
+            g6 += '<text x="' + BX + '" y="' + y + '" class="lbl mono" style="font-size:14px' + fw + '">ブロック ' + r.blk + '</text>';
+            g6 += '<text x="' + (BX + 90) + '" y="' + y + '" class="lbl ' + r.c + '" style="font-size:14px;font-weight:600">' + r.grade + '</text>';
+            g6 += '<text x="' + (BX + 170) + '" y="' + y + '" class="lbl' + (r.use ? ' acc' : r.c === 'acc' ? '' : ' ' + r.c) + '" style="font-size:14px' + fw + '">' + esc(r.why) + '</text>';
           });
           o.push(g6);
         }
         if (step === 10) {
           var TX = 700, TR = 1088, held = nheld();
           var g5 = '<g opacity="' + p.toFixed(3) + '"><rect x="' + (TX - 16) + '" y="262" width="' + (TR - TX + 32) + '" height="176" rx="8" class="panel"/>';
-          [[pos.length + ' 読み取りポインタのブロック', pos.length + ' 個ホールド'], ['書込末尾', 'ホールド 1'], ['追加 (temp_file_extra_buffers、この再現で ' + EXTRA + ')', EXTRA + ' バッファ']].forEach(function (r, k) {
-            var y = 292 + k * 30;
+          [[(pos.length - 1) + ' 休止中の読み取りポインタのブロック', (pos.length - 1) + ' ホールド'], ['書込末尾', '1 ホールド'], ['読み手のブロック', '1'], ['追加 (temp_file_extra_buffers: ' + EXTRA + ')', EXTRA + ' バッファ']].forEach(function (r, k) {
+            var y = 288 + k * 24;
             g5 += '<text x="' + TX + '" y="' + y + '" class="lbl" style="font-size:16px">' + esc(r[0]) + '</text>';
             g5 += '<text x="' + TR + '" y="' + y + '" text-anchor="end" class="lbl" style="font-size:16px;font-weight:600">' + esc(r[1]) + '</text>';
           });
-          g5 += '<path d="M' + TX + ' 368 H' + TR + '" class="lnm"/>';
-          if (held + EXTRA !== S.bufs.length) throw new Error('replays.A7: the count must match the pool');
-          g5 += '<text x="' + TX + '" y="394" class="lbl" style="font-size:16px;font-weight:600">プールの拡張: ホールド + 追加</text>';
-          g5 += '<text x="' + TR + '" y="394" text-anchor="end" class="lbl acc" style="font-size:16px;font-weight:600">' + held + ' + ' + EXTRA + ' = ' + (held + EXTRA) + '</text>';
-          g5 += '<text x="' + TX + '" y="420" class="lbl mut" style="font-size:14px">' + 'デフォルト1: 読み取りポインタ + 2、共有すればより少ない' + '</text>';
+          g5 += '<path d="M' + TX + ' 376 H' + TR + '" class="lnm"/>';
+          if (held + 1 + EXTRA !== S.bufs.length) throw new Error('replays.A7: the count must match the pool');
+          g5 += '<text x="' + TX + '" y="400" class="lbl" style="font-size:16px;font-weight:600">プールの拡張: ホールド + 1 + 追加</text>';
+          g5 += '<text x="' + TR + '" y="400" text-anchor="end" class="lbl acc" style="font-size:16px;font-weight:600">' + held + ' + 1 + ' + EXTRA + ' = ' + (held + 1 + EXTRA) + '</text>';
+          g5 += '<text x="' + TX + '" y="424" class="lbl mut" style="font-size:14px">' + 'デフォルト1: 読み取りポインタ + 2、共有すればより少ない' + '</text>';
           o.push(g5 + '</g>');
         }
       }
@@ -6534,7 +6557,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   .pgcover :is(p, dt, dd, span, small) { line-height: 1.3 !important; }
 </style>
 <script>
-var RUBY_WORDS = {"14日": [["14"], ["日", "か"]], "2日": [["2"], ["日", "か"]], "2本": [["2"], ["本", "ほん"]], "mem外": [["mem"], ["外", "がい"]], "か所": [["か"], ["所", "しょ"]], "たどり着い": [["たどり"], ["着", "つ"], ["い"]], "たどり着く": [["たどり"], ["着", "つ"], ["く"]], "で済み": [["で"], ["済", "す"], ["み"]], "の上に": [["の"], ["上", "うえ"], ["に"]], "の値": [["の"], ["値", "あたい"]], "の値段": [["の"], ["値段", "ねだん"]], "の数が": [["の"], ["数", "かず"], ["が"]], "の数と": [["の"], ["数", "かず"], ["と"]], "の数は": [["の"], ["数", "かず"], ["は"]], "は行": [["は"], ["行", "ぎょう"]], "ジャンプ後": [["ジャンプ"], ["後", "ご"]], "バッファ外": [["バッファ"], ["外", "がい"]], "ファイル上": [["ファイル"], ["上", "じょう"]], "ホールド中": [["ホールド"], ["中", "ちゅう"]], "メモリ上": [["メモリ"], ["上", "じょう"]], "ラウンド間": [["ラウンド"], ["間", "かん"]], "一": [["一", "いち"]], "一切": [["一切", "いっさい"]], "一巡": [["一巡", "いちじゅん"]], "一時": [["一時", "いちじ"]], "一番": [["一番", "いちばん"]], "一瞬": [["一瞬", "いっしゅん"]], "一緒": [["一緒", "いっしょ"]], "一致": [["一致", "いっち"]], "一覧": [["一覧", "いちらん"]], "一部": [["一部", "いちぶ"]], "万": [["万", "まん"]], "上": [["上", "じょう"]], "上がり": [["上", "あ"], ["がり"]], "上の": [["上", "うえ"], ["の"]], "上下": [["上下", "じょうげ"]], "上回る": [["上回", "うわまわ"], ["る"]], "上限": [["上限", "じょうげん"]], "下": [["下", "した"]], "下がり": [["下", "さ"], ["がり"]], "下げ": [["下", "さ"], ["げ"]], "下げ幅": [["下", "さ"], ["げ"], ["幅", "はば"]], "下回っ": [["下回", "したまわ"], ["っ"]], "下回る": [["下回", "したまわ"], ["る"]], "下限": [["下限", "かげん"]], "不": [["不", "ふ"]], "与え": [["与", "あた"], ["え"]], "与える": [["与", "あた"], ["える"]], "両側": [["両側", "りょうがわ"]], "並び": [["並", "なら"], ["び"]], "並ん": [["並", "なら"], ["ん"]], "中": [["中", "なか"]], "中央": [["中央", "ちゅうおう"]], "主張": [["主張", "しゅちょう"]], "予定": [["予定", "よてい"]], "予想": [["予想", "よそう"]], "予算": [["予算", "よさん"]], "予算外": [["予算", "よさん"], ["外", "がい"]], "事実": [["事実", "じじつ"]], "事後": [["事後", "じご"]], "互い": [["互", "たが"], ["い"]], "交互": [["交互", "こうご"]], "交代": [["交代", "こうたい"]], "今": [["今", "いま"]], "今回": [["今回", "こんかい"]], "今度": [["今度", "こんど"]], "仕組み": [["仕組", "しく"], ["み"]], "他": [["他", "ほか"]], "付い": [["付", "つ"], ["い"]], "付き": [["付", "つ"], ["き"]], "付け": [["付", "つ"], ["け"]], "代わり": [["代", "か"], ["わり"]], "以上": [["以上", "いじょう"]], "以内": [["以内", "いない"]], "以前": [["以前", "いぜん"]], "以外": [["以外", "いがい"]], "以後": [["以後", "いご"]], "以来": [["以来", "いらい"]], "件": [["件", "けん"]], "件数": [["件数", "けんすう"]], "任せ": [["任", "まか"], ["せ"]], "任せる": [["任", "まか"], ["せる"]], "任意": [["任意", "にんい"]], "休止": [["休止", "きゅうし"]], "休止中": [["休止中", "きゅうしちゅう"]], "伸び": [["伸", "の"], ["び"]], "位置": [["位置", "いち"]], "低い": [["低", "ひく"], ["い"]], "低下": [["低下", "ていか"]], "何": [["何", "なん"]], "何か": [["何", "なに"], ["か"]], "何も": [["何", "なに"], ["も"]], "何より": [["何", "なに"], ["より"]], "余分": [["余分", "よぶん"]], "余地": [["余地", "よち"]], "作ら": [["作", "つく"], ["ら"]], "作り": [["作", "つく"], ["り"]], "作る": [["作", "つく"], ["る"]], "使い": [["使", "つか"], ["い"]], "使い回し": [["使", "つか"], ["い"], ["回", "まわ"], ["し"]], "使う": [["使", "つか"], ["う"]], "使え": [["使", "つか"], ["え"]], "使える": [["使", "つか"], ["える"]], "使っ": [["使", "つか"], ["っ"]], "使わ": [["使", "つか"], ["わ"]], "使用": [["使用", "しよう"]], "例外": [["例外", "れいがい"]], "依然": [["依然", "いぜん"]], "保持": [["保持", "ほじ"]], "修正": [["修正", "しゅうせい"]], "個": [["個", "こ"]], "倍": [["倍", "ばい"]], "借り": [["借", "か"], ["り"]], "値": [["値", "ち"]], "値段": [["値段", "ねだん"]], "停止": [["停止", "ていし"]], "側": [["側", "がわ"]], "偶数": [["偶数", "ぐうすう"]], "備考": [["備考", "びこう"]], "働き": [["働", "はたら"], ["き"]], "働く": [["働", "はたら"], ["く"]], "優先": [["優先", "ゆうせん"]], "元": [["元", "もと"]], "先": [["先", "さき"]], "先ほど": [["先", "さき"], ["ほど"]], "先頭": [["先頭", "せんとう"]], "入っ": [["入", "はい"], ["っ"]], "入り": [["入", "はい"], ["り"]], "入る": [["入", "はい"], ["る"]], "入れ": [["入", "い"], ["れ"]], "入れる": [["入", "い"], ["れる"]], "入力": [["入力", "にゅうりょく"]], "全": [["全", "ぜん"]], "全体": [["全体", "ぜんたい"]], "全部": [["全部", "ぜんぶ"]], "共有": [["共有", "きょうゆう"]], "共通": [["共通", "きょうつう"]], "具合": [["具合", "ぐあい"]], "内": [["内", "ない"]], "内側": [["内側", "うちがわ"]], "内容": [["内容", "ないよう"]], "再": [["再", "さい"]], "再び": [["再", "ふたた"], ["び"]], "再現": [["再現", "さいげん"]], "再生": [["再生", "さいせい"]], "再開": [["再開", "さいかい"]], "冒頭": [["冒頭", "ぼうとう"]], "処理": [["処理", "しょり"]], "出": [["出", "で"]], "出どころ": [["出", "で"], ["どころ"]], "出典": [["出典", "しゅってん"]], "出力": [["出力", "しゅつりょく"]], "出発": [["出発", "しゅっぱつ"]], "分": [["分", "ぶん"]], "分かっ": [["分", "わ"], ["かっ"]], "分かれ": [["分", "わ"], ["かれ"]], "分散": [["分散", "ぶんさん"]], "分析": [["分析", "ぶんせき"]], "切り戻し": [["切", "き"], ["り"], ["戻", "もど"], ["し"]], "切り捨て": [["切", "き"], ["り"], ["捨", "す"], ["て"]], "切り替え": [["切", "き"], ["り"], ["替", "か"], ["え"]], "切り替える": [["切", "き"], ["り"], ["替", "か"], ["える"]], "切り替わる": [["切", "き"], ["り"], ["替", "か"], ["わる"]], "切り詰め": [["切", "き"], ["り"], ["詰", "つ"], ["め"]], "切り詰め後": [["切", "き"], ["り"], ["詰", "つ"], ["め"], ["後", "ご"]], "切替": [["切替", "きりかえ"]], "列": [["列", "れつ"]], "初めて": [["初", "はじ"], ["めて"]], "初回": [["初回", "しょかい"]], "判定": [["判定", "はんてい"]], "別": [["別", "べつ"]], "別々": [["別々", "べつべつ"]], "利用": [["利用", "りよう"]], "削除": [["削除", "さくじょ"]], "前": [["前", "まえ"]], "前向き": [["前向", "まえむ"], ["き"]], "前後": [["前後", "ぜんご"]], "前提": [["前提", "ぜんてい"]], "前方": [["前方", "ぜんぽう"]], "割っ": [["割", "わ"], ["っ"]], "加え": [["加", "くわ"], ["え"]], "劣化": [["劣化", "れっか"]], "効い": [["効", "き"], ["い"]], "効果": [["効果", "こうか"]], "動い": [["動", "うご"], ["い"]], "動か": [["動", "うご"], ["か"]], "動かし": [["動", "うご"], ["かし"]], "動き": [["動", "うご"], ["き"]], "動く": [["動", "うご"], ["く"]], "動作": [["動作", "どうさ"]], "勝ち": [["勝", "か"], ["ち"]], "化": [["化", "か"]], "十分": [["十分", "じゅうぶん"]], "午後": [["午後", "ごご"]], "半分": [["半分", "はんぶん"]], "半減": [["半減", "はんげん"]], "単独": [["単独", "たんどく"]], "単純": [["単純", "たんじゅん"]], "印": [["印", "しるし"]], "原因": [["原因", "げんいん"]], "反復": [["反復", "はんぷく"]], "収まら": [["収", "おさ"], ["まら"]], "収まり": [["収", "おさ"], ["まり"]], "収まる": [["収", "おさ"], ["まる"]], "取り出さ": [["取", "と"], ["り"], ["出", "だ"], ["さ"]], "取り出し": [["取", "と"], ["り"], ["出", "だ"], ["し"]], "取り出す": [["取", "と"], ["り"], ["出", "だ"], ["す"]], "取り除か": [["取", "と"], ["り"], ["除", "のぞ"], ["か"]], "取り除き": [["取", "と"], ["り"], ["除", "のぞ"], ["き"]], "取り除く": [["取", "と"], ["り"], ["除", "のぞ"], ["く"]], "取り除け": [["取", "と"], ["り"], ["除", "のぞ"], ["け"]], "取る": [["取", "と"], ["る"]], "受け入れ": [["受", "う"], ["け"], ["入", "い"], ["れ"]], "古い": [["古", "ふる"], ["い"]], "古く": [["古", "ふる"], ["く"]], "可能": [["可能", "かのう"]], "台": [["台", "だい"]], "台本": [["台本", "だいほん"]], "右": [["右", "みぎ"]], "右上": [["右上", "みぎうえ"]], "右側": [["右側", "みぎがわ"]], "各": [["各", "かく"]], "各線": [["各線", "かくせん"]], "各自": [["各自", "かくじ"]], "各行": [["各行", "かくぎょう"]], "合成": [["合成", "ごうせい"]], "合計": [["合計", "ごうけい"]], "同じ": [["同", "おな"], ["じ"]], "同じく": [["同", "おな"], ["じく"]], "同数": [["同数", "どうすう"]], "同時": [["同時", "どうじ"]], "同様": [["同様", "どうよう"]], "同点": [["同点", "どうてん"]], "名指し": [["名指", "なざ"], ["し"]], "含ま": [["含", "ふく"], ["ま"]], "吹き出し": [["吹", "ふ"], ["き"], ["出", "だ"], ["し"]], "周": [["周", "しゅう"]], "周り": [["周", "まわ"], ["り"]], "呼び出し": [["呼", "よ"], ["び"], ["出", "だ"], ["し"]], "呼ぶ": [["呼", "よ"], ["ぶ"]], "唯一": [["唯一", "ゆいいつ"]], "問い": [["問", "と"], ["い"]], "問う": [["問", "と"], ["う"]], "問題": [["問題", "もんだい"]], "器": [["器", "き"]], "回": [["回", "かい"]], "回帰": [["回帰", "かいき"]], "回数": [["回数", "かいすう"]], "回答": [["回答", "かいとう"]], "回避": [["回避", "かいひ"]], "囲ま": [["囲", "かこ"], ["ま"]], "図": [["図", "ず"]], "固定": [["固定", "こてい"]], "土台": [["土台", "どだい"]], "地図": [["地図", "ちず"]], "埋まっ": [["埋", "う"], ["まっ"]], "埋まり": [["埋", "う"], ["まり"]], "埋め": [["埋", "う"], ["め"]], "埋める": [["埋", "う"], ["める"]], "基": [["基", "もと"]], "基準": [["基準", "きじゅん"]], "場合": [["場合", "ばあい"]], "場所": [["場所", "ばしょ"]], "境界": [["境界", "きょうかい"]], "増": [["増", "ぞう"]], "増え": [["増", "ふ"], ["え"]], "増える": [["増", "ふ"], ["える"]], "増やせ": [["増", "ふ"], ["やせ"]], "変え": [["変", "か"], ["え"]], "変える": [["変", "か"], ["える"]], "変わっ": [["変", "か"], ["わっ"]], "変わら": [["変", "か"], ["わら"]], "変わり": [["変", "か"], ["わり"]], "変わる": [["変", "か"], ["わる"]], "変化": [["変化", "へんか"]], "変化後": [["変化", "へんか"], ["後", "ご"]], "変更": [["変更", "へんこう"]], "外": [["外", "そと"]], "外せる": [["外", "はず"], ["せる"]], "外側": [["外側", "そとがわ"]], "多い": [["多", "おお"], ["い"]], "多く": [["多", "おお"], ["く"]], "多数": [["多数", "たすう"]], "大き": [["大", "おお"], ["き"]], "大きい": [["大", "おお"], ["きい"]], "大きく": [["大", "おお"], ["きく"]], "大きな": [["大", "おお"], ["きな"]], "大半": [["大半", "たいはん"]], "失敗": [["失敗", "しっぱい"]], "奇妙": [["奇妙", "きみょう"]], "奪い合い": [["奪", "うば"], ["い"], ["合", "あ"], ["い"]], "奪い合う": [["奪", "うば"], ["い"], ["合", "あ"], ["う"]], "始まり": [["始", "はじ"], ["まり"]], "始まる": [["始", "はじ"], ["まる"]], "始め": [["始", "はじ"], ["め"]], "始める": [["始", "はじ"], ["める"]], "始末": [["始末", "しまつ"]], "姿": [["姿", "すがた"]], "存在": [["存在", "そんざい"]], "守る": [["守", "まも"], ["る"]], "安い": [["安", "やす"], ["い"]], "安く": [["安", "やす"], ["く"]], "完全": [["完全", "かんぜん"]], "実": [["実", "じつ"]], "実行": [["実行", "じっこう"]], "実質": [["実質", "じっしつ"]], "実際": [["実際", "じっさい"]], "対": [["対", "たい"]], "対し": [["対", "たい"], ["し"]], "対する": [["対", "たい"], ["する"]], "対応": [["対応", "たいおう"]], "対数": [["対数", "たいすう"]], "対照": [["対照", "たいしょう"]], "対象": [["対象", "たいしょう"]], "専用": [["専用", "せんよう"]], "尋ね": [["尋", "たず"], ["ね"]], "導入": [["導入", "どうにゅう"]], "小さ": [["小", "ちい"], ["さ"]], "小さい": [["小", "ちい"], ["さい"]], "小さな": [["小", "ちい"], ["さな"]], "少し": [["少", "すこ"], ["し"]], "少ない": [["少", "すく"], ["ない"]], "少なく": [["少", "すく"], ["なく"]], "少数": [["少数", "しょうすう"]], "尽きる": [["尽", "つ"], ["きる"]], "届い": [["届", "とど"], ["い"]], "届か": [["届", "とど"], ["か"]], "届き": [["届", "とど"], ["き"]], "届く": [["届", "とど"], ["く"]], "層": [["層", "そう"]], "左": [["左", "ひだり"]], "差": [["差", "さ"]], "帯": [["帯", "おび"]], "常": [["常", "つね"]], "幅": [["幅", "はば"]], "平ら": [["平", "ひら"], ["ら"]], "年": [["年", "ねん"]], "広い": [["広", "ひろ"], ["い"]], "度": [["度", "ど"]], "廃止": [["廃止", "はいし"]], "引き": [["引", "ひ"], ["き"]], "引き継ぎ": [["引", "ひ"], ["き"], ["継", "つ"], ["ぎ"]], "引く": [["引", "ひ"], ["く"]], "引け": [["引", "ひ"], ["け"]], "当日": [["当日", "とうじつ"]], "往復": [["往復", "おうふく"]], "後": [["後", "あと"]], "後ろ": [["後", "うし"], ["ろ"]], "後ろ向き": [["後", "うし"], ["ろ"], ["向", "む"], ["き"]], "後方": [["後方", "こうほう"]], "後続": [["後続", "こうぞく"]], "後退": [["後退", "こうたい"]], "必要": [["必要", "ひつよう"]], "応じ": [["応", "おう"], ["じ"]], "性": [["性", "せい"]], "性能": [["性能", "せいのう"]], "意味": [["意味", "いみ"]], "感謝": [["感謝", "かんしゃ"]], "戻し": [["戻", "もど"], ["し"]], "戻っ": [["戻", "もど"], ["っ"]], "戻り": [["戻", "もど"], ["り"]], "戻る": [["戻", "もど"], ["る"]], "所": [["所", "ところ"]], "手がかり": [["手", "て"], ["がかり"]], "手前": [["手前", "てまえ"]], "手放し": [["手放", "てばな"], ["し"]], "手放す": [["手放", "てばな"], ["す"]], "押し出す": [["押", "お"], ["し"], ["出", "だ"], ["す"]], "押し進め": [["押", "お"], ["し"], ["進", "すす"], ["め"]], "押下": [["押下", "おうか"]], "担当": [["担当", "たんとう"]], "拒否": [["拒否", "きょひ"]], "拡張": [["拡張", "かくちょう"]], "持た": [["持", "も"], ["た"]], "持ち": [["持", "も"], ["ち"]], "持っ": [["持", "も"], ["っ"]], "持つ": [["持", "も"], ["つ"]], "持て": [["持", "も"], ["て"]], "持てる数": [["持", "も"], ["てる"], ["数", "かず"]], "指し": [["指", "さ"], ["し"]], "指し示す": [["指", "さ"], ["し"], ["示", "しめ"], ["す"]], "指す": [["指", "さ"], ["す"]], "捕捉": [["捕捉", "ほそく"]], "捨て": [["捨", "す"], ["て"]], "捨てる": [["捨", "す"], ["てる"]], "探す": [["探", "さが"], ["す"]], "探索": [["探索", "たんさく"]], "揃え": [["揃", "そろ"], ["え"]], "揃わ": [["揃", "そろ"], ["わ"]], "描か": [["描", "えが"], ["か"]], "揺れ": [["揺", "ゆ"], ["れ"]], "揺れる": [["揺", "ゆ"], ["れる"]], "操作": [["操作", "そうさ"]], "改善": [["改善", "かいぜん"]], "教え": [["教", "おし"], ["え"]], "教訓": [["教訓", "きょうくん"]], "散らばっ": [["散", "ち"], ["らばっ"]], "数": [["数", "すう"]], "数え": [["数", "かぞ"], ["え"]], "数える": [["数", "かぞ"], ["える"]], "数値": [["数値", "すうち"]], "数字": [["数字", "すうじ"]], "数：": [["数", "かず"], ["："]], "文字": [["文字", "もじ"]], "新": [["新", "しん"]], "新しい": [["新", "あたら"], ["しい"]], "新規": [["新規", "しんき"]], "方": [["方", "かた"]], "方法": [["方法", "ほうほう"]], "既に": [["既", "すで"], ["に"]], "既知": [["既知", "きち"]], "日": [["日", "にち"]], "旧": [["旧", "きゅう"]], "早く": [["早", "はや"], ["く"]], "早送り": [["早送", "はやおく"], ["り"]], "時": [["時", "じ"]], "時点": [["時点", "じてん"]], "時計": [["時計", "とけい"]], "時間": [["時間", "じかん"]], "曲がり": [["曲", "ま"], ["がり"]], "曲がり方": [["曲", "ま"], ["がり"], ["方", "かた"]], "曲がる": [["曲", "ま"], ["がる"]], "曲げる": [["曲", "ま"], ["げる"]], "書": [["書", "しょ"]], "書い": [["書", "か"], ["い"]], "書か": [["書", "か"], ["か"]], "書き": [["書", "か"], ["き"]], "書き出さ": [["書", "か"], ["き"], ["出", "だ"], ["さ"]], "書き出し": [["書", "か"], ["き"], ["出", "だ"], ["し"]], "書き出す": [["書", "か"], ["き"], ["出", "だ"], ["す"]], "書き込ま": [["書", "か"], ["き"], ["込", "こ"], ["ま"]], "書き込み": [["書", "か"], ["き"], ["込", "こ"], ["み"]], "書き込む": [["書", "か"], ["き"], ["込", "こ"], ["む"]], "書き込ん": [["書", "か"], ["き"], ["込", "こ"], ["ん"]], "書く": [["書", "か"], ["く"]], "最も": [["最", "もっと"], ["も"]], "最初": [["最初", "さいしょ"]], "最大": [["最大", "さいだい"]], "最安": [["最安", "さいやす"]], "最寄り": [["最寄", "もよ"], ["り"]], "最後": [["最後", "さいご"]], "最終": [["最終", "さいしゅう"]], "月": [["月", "がつ"]], "有意": [["有意", "ゆうい"]], "有無": [["有無", "うむ"]], "未": [["未", "み"]], "未定": [["未定", "みてい"]], "未満": [["未満", "みまん"]], "末尾": [["末尾", "まつび"]], "本": [["本", "ぽん"]], "本体": [["本体", "ほんたい"]], "本当": [["本当", "ほんとう"]], "本文": [["本文", "ほんぶん"]], "本物": [["本物", "ほんもの"]], "来": [["来", "き"]], "枚": [["枚", "まい"]], "枠": [["枠", "わく"]], "根拠": [["根拠", "こんきょ"]], "桁違い": [["桁違", "けたちが"], ["い"]], "検出": [["検出", "けんしゅつ"]], "検証": [["検証", "けんしょう"]], "模式": [["模式", "もしき"]], "欠け": [["欠", "か"], ["け"]], "次": [["次", "つぎ"]], "次々": [["次々", "つぎつぎ"]], "止まっ": [["止", "と"], ["まっ"]], "止まり": [["止", "と"], ["まり"]], "止まる": [["止", "と"], ["まる"]], "正し": [["正", "ただ"], ["し"]], "正確": [["正確", "せいかく"]], "歩": [["歩", "ほ"]], "歩い": [["歩", "ある"], ["い"]], "歩か": [["歩", "ある"], ["か"]], "歩き": [["歩", "ある"], ["き"]], "歩く": [["歩", "ある"], ["く"]], "歩み": [["歩", "あゆ"], ["み"]], "歴史": [["歴史", "れきし"]], "残さ": [["残", "のこ"], ["さ"]], "残し": [["残", "のこ"], ["し"]], "残す": [["残", "のこ"], ["す"]], "残っ": [["残", "のこ"], ["っ"]], "残り": [["残", "のこ"], ["り"]], "残る": [["残", "のこ"], ["る"]], "段": [["段", "だん"]], "段階": [["段階", "だんかい"]], "毎": [["毎", "まい"]], "毎秒": [["毎秒", "まいびょう"]], "比": [["比", "ひ"]], "比べ": [["比", "くら"], ["べ"]], "比率": [["比率", "ひりつ"]], "比較": [["比較", "ひかく"]], "求め": [["求", "もと"], ["め"]], "決して": [["決", "けっ"], ["して"]], "決まる": [["決", "き"], ["まる"]], "決め": [["決", "き"], ["め"]], "決める": [["決", "き"], ["める"]], "注意": [["注意", "ちゅうい"]], "注記": [["注記", "ちゅうき"]], "消え": [["消", "き"], ["え"]], "消える": [["消", "き"], ["える"]], "消去": [["消去", "しょうきょ"]], "消費": [["消費", "しょうひ"]], "深い": [["深", "ふか"], ["い"]], "深く": [["深", "ふか"], ["く"]], "済み": [["済", "ず"], ["み"]], "減っ": [["減", "へ"], ["っ"]], "減らし": [["減", "へ"], ["らし"]], "減らす": [["減", "へ"], ["らす"]], "減り": [["減", "へ"], ["り"]], "減る": [["減", "へ"], ["る"]], "渡し": [["渡", "わた"], ["し"]], "測ら": [["測", "はか"], ["ら"]], "測り": [["測", "はか"], ["り"]], "測る": [["測", "はか"], ["る"]], "測定": [["測定", "そくてい"]], "満たさ": [["満", "み"], ["たさ"]], "満ちる": [["満", "み"], ["ちる"]], "満杯": [["満杯", "まんぱい"]], "源": [["源", "みなもと"]], "灰色": [["灰色", "はいいろ"]], "点": [["点", "てん"]], "無": [["無", "む"]], "無駄": [["無駄", "むだ"]], "照らし合わせ": [["照", "て"], ["らし"], ["合", "あ"], ["わせ"]], "照合": [["照合", "しょうごう"]], "版": [["版", "ばん"]], "物差し": [["物差", "ものさ"], ["し"]], "特有": [["特有", "とくゆう"]], "状態": [["状態", "じょうたい"]], "現し": [["現", "あらわ"], ["し"]], "現れ": [["現", "あらわ"], ["れ"]], "現れる": [["現", "あらわ"], ["れる"]], "現在": [["現在", "げんざい"]], "理由": [["理由", "りゆう"]], "生き": [["生", "い"], ["き"]], "画": [["画", "が"]], "画面": [["画面", "がめん"]], "留まっ": [["留", "とど"], ["まっ"]], "留まる": [["留", "とど"], ["まる"]], "番号": [["番号", "ばんごう"]], "疑い": [["疑", "うたが"], ["い"]], "疑う": [["疑", "うたが"], ["う"]], "疑問": [["疑問", "ぎもん"]], "発揮": [["発揮", "はっき"]], "発表": [["発表", "はっぴょう"]], "登壇": [["登壇", "とうだん"]], "登録": [["登録", "とうろく"]], "皆": [["皆", "みな"]], "目": [["目", "め"]], "目標": [["目標", "もくひょう"]], "目盛": [["目盛", "めもり"]], "目盛り": [["目盛", "めも"], ["り"]], "直さ": [["直", "なお"], ["さ"]], "直し": [["直", "なお"], ["し"]], "直す": [["直", "なお"], ["す"]], "直前": [["直前", "ちょくぜん"]], "直後": [["直後", "ちょくご"]], "直接": [["直接", "ちょくせつ"]], "直近": [["直近", "ちょっきん"]], "着地": [["着地", "ちゃくち"]], "短い": [["短", "みじか"], ["い"]], "短く": [["短", "みじか"], ["く"]], "破線": [["破線", "はせん"]], "確かめ": [["確", "たし"], ["かめ"]], "確保": [["確保", "かくほ"]], "確認": [["確認", "かくにん"]], "示さ": [["示", "しめ"], ["さ"]], "示し": [["示", "しめ"], ["し"]], "示す": [["示", "しめ"], ["す"]], "示せ": [["示", "しめ"], ["せ"]], "私": [["私", "わたし"]], "秒": [["秒", "びょう"]], "移し": [["移", "うつ"], ["し"]], "移っ": [["移", "うつ"], ["っ"]], "移り": [["移", "うつ"], ["り"]], "移る": [["移", "うつ"], ["る"]], "移動": [["移動", "いどう"]], "種類": [["種類", "しゅるい"]], "穴": [["穴", "あな"]], "空": [["空", "から"]], "空き": [["空", "あ"], ["き"]], "答え": [["答", "こた"], ["え"]], "答える": [["答", "こた"], ["える"]], "節": [["節", "せつ"]], "節約": [["節約", "せつやく"]], "範囲": [["範囲", "はんい"]], "約": [["約", "やく"]], "細い": [["細", "ほそ"], ["い"]], "終わり": [["終", "お"], ["わり"]], "終わる": [["終", "お"], ["わる"]], "終了": [["終了", "しゅうりょう"]], "組": [["組", "くみ"]], "経": [["経", "へ"]], "経時": [["経時", "けいじ"]], "経由": [["経由", "けいゆ"]], "経路": [["経路", "けいろ"]], "経過": [["経過", "けいか"]], "結合": [["結合", "けつごう"]], "結果": [["結果", "けっか"]], "続い": [["続", "つづ"], ["い"]], "続き": [["続", "つづ"], ["き"]], "続く": [["続", "つづ"], ["く"]], "続け": [["続", "つづ"], ["け"]], "続ける": [["続", "つづ"], ["ける"]], "網掛け": [["網掛", "あみか"], ["け"]], "線": [["線", "せん"]], "線形": [["線形", "せんけい"]], "締めくくり": [["締", "し"], ["めくくり"]], "縮小": [["縮小", "しゅくしょう"]], "繰り返さ": [["繰", "く"], ["り"], ["返", "かえ"], ["さ"]], "繰り返し": [["繰", "く"], ["り"], ["返", "かえ"], ["し"]], "繰り返す": [["繰", "く"], ["り"], ["返", "かえ"], ["す"]], "置い": [["置", "お"], ["い"]], "置き": [["置", "お"], ["き"]], "者": [["者", "しゃ"]], "聞き": [["聞", "き"], ["き"]], "自体": [["自体", "じたい"]], "自分": [["自分", "じぶん"]], "自動": [["自動", "じどう"]], "良い": [["良", "よ"], ["い"]], "草稿": [["草稿", "そうこう"]], "落ち": [["落", "お"], ["ち"]], "落ち込み": [["落", "お"], ["ち"], ["込", "こ"], ["み"]], "薄い": [["薄", "うす"], ["い"]], "行": [["行", "ぎょう"]], "行い": [["行", "おこな"], ["い"]], "行き来": [["行", "い"], ["き"], ["来", "き"]], "行く": [["行", "い"], ["く"]], "行っ": [["行", "い"], ["っ"]], "行へ": [["行", "ぎょう"], ["へ"]], "行数": [["行数", "ぎょうすう"]], "表": [["表", "ひょう"]], "表示": [["表示", "ひょうじ"]], "表示中": [["表示中", "ひょうじちゅう"]], "裏": [["裏", "うら"]], "複数": [["複数", "ふくすう"]], "要ら": [["要", "い"], ["ら"]], "覆い": [["覆", "おお"], ["い"]], "覆う": [["覆", "おお"], ["う"]], "見": [["見", "み"]], "見え": [["見", "み"], ["え"]], "見える": [["見", "み"], ["える"]], "見せ": [["見", "み"], ["せ"]], "見つかり": [["見", "み"], ["つかり"]], "見つかる": [["見", "み"], ["つかる"]], "見なす": [["見", "み"], ["なす"]], "見る": [["見", "み"], ["る"]], "見出し": [["見出", "みだ"], ["し"]], "見積もり": [["見積", "みつ"], ["もり"]], "覚え": [["覚", "おぼ"], ["え"]], "覚えた値": [["覚", "おぼ"], ["えた"], ["値", "あたい"]], "覚える": [["覚", "おぼ"], ["える"]], "観察": [["観察", "かんさつ"]], "解放": [["解放", "かいほう"]], "解除": [["解除", "かいじょ"]], "触れ": [["触", "ふ"], ["れ"]], "触れる": [["触", "ふ"], ["れる"]], "言う": [["言", "い"], ["う"]], "言える": [["言", "い"], ["える"]], "言語": [["言語", "げんご"]], "計上": [["計上", "けいじょう"]], "計時": [["計時", "けいじ"]], "計測": [["計測", "けいそく"]], "計測後": [["計測", "けいそく"], ["後", "ご"]], "計算": [["計算", "けいさん"]], "記憶": [["記憶", "きおく"]], "記録": [["記録", "きろく"]], "訪れ": [["訪", "おとず"], ["れ"]], "訪問": [["訪問", "ほうもん"]], "設定": [["設定", "せってい"]], "許す": [["許", "ゆる"], ["す"]], "許容": [["許容", "きょよう"]], "評価": [["評価", "ひょうか"]], "試し": [["試", "ため"], ["し"]], "詰め": [["詰", "つ"], ["め"]], "誤っ": [["誤", "あやま"], ["っ"]], "説明": [["説明", "せつめい"]], "読ま": [["読", "よ"], ["ま"]], "読み": [["読", "よ"], ["み"]], "読み上げ": [["読", "よ"], ["み"], ["上", "あ"], ["げ"]], "読み取り": [["読", "よ"], ["み"], ["取", "と"], ["り"]], "読み手": [["読", "よ"], ["み"], ["手", "て"]], "読み書き": [["読", "よ"], ["み"], ["書", "か"], ["き"]], "読み直さ": [["読", "よ"], ["み"], ["直", "なお"], ["さ"]], "読み直し": [["読", "よ"], ["み"], ["直", "なお"], ["し"]], "読み直す": [["読", "よ"], ["み"], ["直", "なお"], ["す"]], "読み込ま": [["読", "よ"], ["み"], ["込", "こ"], ["ま"]], "読み込み": [["読", "よ"], ["み"], ["込", "こ"], ["み"]], "読み込む": [["読", "よ"], ["み"], ["込", "こ"], ["む"]], "読み込ん": [["読", "よ"], ["み"], ["込", "こ"], ["ん"]], "読み進め": [["読", "よ"], ["み"], ["進", "すす"], ["め"]], "読み違え": [["読", "よ"], ["み"], ["違", "ちが"], ["え"]], "読む": [["読", "よ"], ["む"]], "読め": [["読", "よ"], ["め"]], "読める": [["読", "よ"], ["める"]], "読ん": [["読", "よ"], ["ん"]], "読取": [["読取", "よみとり"]], "読込": [["読込", "よみこみ"]], "誰": [["誰", "だれ"]], "論": [["論", "ろん"]], "論理": [["論理", "ろんり"]], "講演": [["講演", "こうえん"]], "負け": [["負", "ま"], ["け"]], "質問": [["質問", "しつもん"]], "質疑": [["質疑", "しつぎ"]], "走ら": [["走", "はし"], ["ら"]], "起き": [["起", "お"], ["き"]], "起きる": [["起", "お"], ["きる"]], "超え": [["超", "こ"], ["え"]], "超える": [["超", "こ"], ["える"]], "超過": [["超過", "ちょうか"]], "越え": [["越", "こ"], ["え"]], "足し": [["足", "た"], ["し"]], "足した数": [["足", "た"], ["した"], ["数", "かず"]], "足し合わせ": [["足", "た"], ["し"], ["合", "あ"], ["わせ"]], "足り": [["足", "た"], ["り"]], "足りる": [["足", "た"], ["りる"]], "距離": [["距離", "きょり"]], "跡": [["跡", "あと"]], "踏ん": [["踏", "ふ"], ["ん"]], "軸": [["軸", "じく"]], "輪郭": [["輪郭", "りんかく"]], "込": [["込", "こみ"]], "近い": [["近", "ちか"], ["い"]], "返し": [["返", "かえ"], ["し"]], "返す": [["返", "かえ"], ["す"]], "追い出さ": [["追", "お"], ["い"], ["出", "だ"], ["さ"]], "追加": [["追加", "ついか"]], "追記": [["追記", "ついき"]], "退役": [["退役", "たいえき"]], "送っ": [["送", "おく"], ["っ"]], "逆": [["逆", "ぎゃく"]], "途中": [["途中", "とちゅう"]], "通し": [["通", "とお"], ["し"]], "通っ": [["通", "かよ"], ["っ"]], "通り": [["通", "とお"], ["り"]], "通過": [["通過", "つうか"]], "速": [["速", "はや"]], "速い": [["速", "はや"], ["い"]], "速く": [["速", "はや"], ["く"]], "進み": [["進", "すす"], ["み"]], "進む": [["進", "すす"], ["む"]], "遅い": [["遅", "おそ"], ["い"]], "遅く": [["遅", "おそ"], ["く"]], "過ぎ": [["過", "す"], ["ぎ"]], "達し": [["達", "たっ"], ["し"]], "違い": [["違", "ちが"], ["い"]], "違う": [["違", "ちが"], ["う"]], "遠く": [["遠", "とお"], ["く"]], "適用": [["適用", "てきよう"]], "適用後": [["適用", "てきよう"], ["後", "ご"]], "遷移": [["遷移", "せんい"]], "選ば": [["選", "えら"], ["ば"]], "選び": [["選", "えら"], ["び"]], "選ぶ": [["選", "えら"], ["ぶ"]], "避け": [["避", "さ"], ["け"]], "避ける": [["避", "さ"], ["ける"]], "部分": [["部分", "ぶぶん"]], "配列": [["配列", "はいれつ"]], "重なっ": [["重", "かさ"], ["なっ"]], "量": [["量", "りょう"]], "長": [["長", "なが"]], "長い": [["長", "なが"], ["い"]], "長く": [["長", "なが"], ["く"]], "閉じ": [["閉", "と"], ["じ"]], "閉じる": [["閉", "と"], ["じる"]], "閉じ込め": [["閉", "と"], ["じ"], ["込", "こ"], ["め"]], "開き": [["開", "ひら"], ["き"]], "開始": [["開始", "かいし"]], "間": [["間", "あいだ"]], "間引い": [["間引", "まび"], ["い"]], "間引か": [["間引", "まび"], ["か"]], "間引き": [["間引", "まび"], ["き"]], "間引く": [["間引", "まび"], ["く"]], "間隔": [["間隔", "かんかく"]], "関する": [["関", "かん"], ["する"]], "関係": [["関係", "かんけい"]], "関数": [["関数", "かんすう"]], "防ぐ": [["防", "ふせ"], ["ぐ"]], "限ら": [["限", "かぎ"], ["ら"]], "限界": [["限界", "げんかい"]], "除く": [["除", "のぞ"], ["く"]], "隙間": [["隙間", "すきま"]], "隠し": [["隠", "かく"], ["し"]], "隠れ": [["隠", "かく"], ["れ"]], "隣": [["隣", "となり"]], "集約": [["集約", "しゅうやく"]], "離れ": [["離", "はな"], ["れ"]], "離れる": [["離", "はな"], ["れる"]], "青": [["青", "あお"]], "静か": [["静", "しず"], ["か"]], "静止": [["静止", "せいし"]], "音声": [["音声", "おんせい"]], "項目": [["項目", "こうもく"]], "順": [["順", "じゅん"]], "順序": [["順序", "じゅんじょ"]], "順番": [["順番", "じゅんばん"]], "頻繁": [["頻繁", "ひんぱん"]], "頼っ": [["頼", "たよ"], ["っ"]], "願い": [["願", "ねが"], ["い"]], "高い": [["高", "たか"], ["い"]], "高速": [["高速", "こうそく"]]};
+var RUBY_WORDS = {"14日": [["14"], ["日", "か"]], "2日": [["2"], ["日", "か"]], "2本": [["2"], ["本", "ほん"]], "mem外": [["mem"], ["外", "がい"]], "か所": [["か"], ["所", "しょ"]], "たどり着い": [["たどり"], ["着", "つ"], ["い"]], "たどり着く": [["たどり"], ["着", "つ"], ["く"]], "で済み": [["で"], ["済", "す"], ["み"]], "の上で": [["の"], ["上", "うえ"], ["で"]], "の上に": [["の"], ["上", "うえ"], ["に"]], "の上を": [["の"], ["上", "うえ"], ["を"]], "の値": [["の"], ["値", "あたい"]], "の値段": [["の"], ["値段", "ねだん"]], "の数が": [["の"], ["数", "かず"], ["が"]], "の数と": [["の"], ["数", "かず"], ["と"]], "の数は": [["の"], ["数", "かず"], ["は"]], "は行": [["は"], ["行", "ぎょう"]], "ジャンプ後": [["ジャンプ"], ["後", "ご"]], "バッファ外": [["バッファ"], ["外", "がい"]], "ファイル上": [["ファイル"], ["上", "じょう"]], "ホールド中": [["ホールド"], ["中", "ちゅう"]], "メモリ上": [["メモリ"], ["上", "じょう"]], "ラウンド間": [["ラウンド"], ["間", "かん"]], "一": [["一", "いち"]], "一切": [["一切", "いっさい"]], "一巡": [["一巡", "いちじゅん"]], "一時": [["一時", "いちじ"]], "一番": [["一番", "いちばん"]], "一瞬": [["一瞬", "いっしゅん"]], "一緒": [["一緒", "いっしょ"]], "一致": [["一致", "いっち"]], "一覧": [["一覧", "いちらん"]], "一部": [["一部", "いちぶ"]], "万": [["万", "まん"]], "上": [["上", "じょう"]], "上がり": [["上", "あ"], ["がり"]], "上の": [["上", "うえ"], ["の"]], "上下": [["上下", "じょうげ"]], "上回る": [["上回", "うわまわ"], ["る"]], "上限": [["上限", "じょうげん"]], "下": [["下", "した"]], "下がり": [["下", "さ"], ["がり"]], "下げ": [["下", "さ"], ["げ"]], "下げ幅": [["下", "さ"], ["げ"], ["幅", "はば"]], "下回っ": [["下回", "したまわ"], ["っ"]], "下回る": [["下回", "したまわ"], ["る"]], "下限": [["下限", "かげん"]], "不": [["不", "ふ"]], "与え": [["与", "あた"], ["え"]], "与える": [["与", "あた"], ["える"]], "両側": [["両側", "りょうがわ"]], "並び": [["並", "なら"], ["び"]], "並ん": [["並", "なら"], ["ん"]], "中": [["中", "なか"]], "中央": [["中央", "ちゅうおう"]], "中立": [["中立", "ちゅうりつ"]], "主張": [["主張", "しゅちょう"]], "予定": [["予定", "よてい"]], "予想": [["予想", "よそう"]], "予算": [["予算", "よさん"]], "予算外": [["予算", "よさん"], ["外", "がい"]], "事実": [["事実", "じじつ"]], "事後": [["事後", "じご"]], "互い": [["互", "たが"], ["い"]], "交互": [["交互", "こうご"]], "交代": [["交代", "こうたい"]], "今": [["今", "いま"]], "今回": [["今回", "こんかい"]], "今度": [["今度", "こんど"]], "仕組み": [["仕組", "しく"], ["み"]], "他": [["他", "ほか"]], "付い": [["付", "つ"], ["い"]], "付き": [["付", "つ"], ["き"]], "付け": [["付", "つ"], ["け"]], "代わり": [["代", "か"], ["わり"]], "以上": [["以上", "いじょう"]], "以内": [["以内", "いない"]], "以前": [["以前", "いぜん"]], "以外": [["以外", "いがい"]], "以後": [["以後", "いご"]], "以来": [["以来", "いらい"]], "件": [["件", "けん"]], "件数": [["件数", "けんすう"]], "任せ": [["任", "まか"], ["せ"]], "任せる": [["任", "まか"], ["せる"]], "任意": [["任意", "にんい"]], "休止": [["休止", "きゅうし"]], "休止中": [["休止中", "きゅうしちゅう"]], "伸び": [["伸", "の"], ["び"]], "位置": [["位置", "いち"]], "低い": [["低", "ひく"], ["い"]], "低下": [["低下", "ていか"]], "何": [["何", "なん"]], "何か": [["何", "なに"], ["か"]], "何も": [["何", "なに"], ["も"]], "何より": [["何", "なに"], ["より"]], "余分": [["余分", "よぶん"]], "余地": [["余地", "よち"]], "作ら": [["作", "つく"], ["ら"]], "作り": [["作", "つく"], ["り"]], "作る": [["作", "つく"], ["る"]], "使い": [["使", "つか"], ["い"]], "使い回し": [["使", "つか"], ["い"], ["回", "まわ"], ["し"]], "使う": [["使", "つか"], ["う"]], "使え": [["使", "つか"], ["え"]], "使える": [["使", "つか"], ["える"]], "使っ": [["使", "つか"], ["っ"]], "使わ": [["使", "つか"], ["わ"]], "使用": [["使用", "しよう"]], "例外": [["例外", "れいがい"]], "依然": [["依然", "いぜん"]], "保っ": [["保", "たも"], ["っ"]], "保持": [["保持", "ほじ"]], "修正": [["修正", "しゅうせい"]], "個": [["個", "こ"]], "倍": [["倍", "ばい"]], "借り": [["借", "か"], ["り"]], "借りる": [["借", "か"], ["りる"]], "値": [["値", "ち"]], "値段": [["値段", "ねだん"]], "停止": [["停止", "ていし"]], "側": [["側", "がわ"]], "偶数": [["偶数", "ぐうすう"]], "備考": [["備考", "びこう"]], "働き": [["働", "はたら"], ["き"]], "働く": [["働", "はたら"], ["く"]], "優先": [["優先", "ゆうせん"]], "元": [["元", "もと"]], "先": [["先", "さき"]], "先ほど": [["先", "さき"], ["ほど"]], "先頭": [["先頭", "せんとう"]], "入っ": [["入", "はい"], ["っ"]], "入り": [["入", "はい"], ["り"]], "入る": [["入", "はい"], ["る"]], "入れ": [["入", "い"], ["れ"]], "入れる": [["入", "い"], ["れる"]], "入力": [["入力", "にゅうりょく"]], "全": [["全", "ぜん"]], "全体": [["全体", "ぜんたい"]], "全部": [["全部", "ぜんぶ"]], "共有": [["共有", "きょうゆう"]], "共通": [["共通", "きょうつう"]], "具合": [["具合", "ぐあい"]], "内": [["内", "ない"]], "内側": [["内側", "うちがわ"]], "内容": [["内容", "ないよう"]], "再": [["再", "さい"]], "再び": [["再", "ふたた"], ["び"]], "再現": [["再現", "さいげん"]], "再生": [["再生", "さいせい"]], "再開": [["再開", "さいかい"]], "冒頭": [["冒頭", "ぼうとう"]], "処理": [["処理", "しょり"]], "出": [["出", "で"]], "出どころ": [["出", "で"], ["どころ"]], "出典": [["出典", "しゅってん"]], "出力": [["出力", "しゅつりょく"]], "出発": [["出発", "しゅっぱつ"]], "分": [["分", "ぶん"]], "分かっ": [["分", "わ"], ["かっ"]], "分かれ": [["分", "わ"], ["かれ"]], "分散": [["分散", "ぶんさん"]], "分析": [["分析", "ぶんせき"]], "切り戻し": [["切", "き"], ["り"], ["戻", "もど"], ["し"]], "切り捨て": [["切", "き"], ["り"], ["捨", "す"], ["て"]], "切り替え": [["切", "き"], ["り"], ["替", "か"], ["え"]], "切り替える": [["切", "き"], ["り"], ["替", "か"], ["える"]], "切り替わる": [["切", "き"], ["り"], ["替", "か"], ["わる"]], "切り詰め": [["切", "き"], ["り"], ["詰", "つ"], ["め"]], "切り詰め後": [["切", "き"], ["り"], ["詰", "つ"], ["め"], ["後", "ご"]], "切替": [["切替", "きりかえ"]], "列": [["列", "れつ"]], "初めて": [["初", "はじ"], ["めて"]], "初回": [["初回", "しょかい"]], "判定": [["判定", "はんてい"]], "別": [["別", "べつ"]], "別々": [["別々", "べつべつ"]], "利用": [["利用", "りよう"]], "削除": [["削除", "さくじょ"]], "前": [["前", "まえ"]], "前向き": [["前向", "まえむ"], ["き"]], "前後": [["前後", "ぜんご"]], "前提": [["前提", "ぜんてい"]], "前方": [["前方", "ぜんぽう"]], "割っ": [["割", "わ"], ["っ"]], "加え": [["加", "くわ"], ["え"]], "劣化": [["劣化", "れっか"]], "効い": [["効", "き"], ["い"]], "効果": [["効果", "こうか"]], "動い": [["動", "うご"], ["い"]], "動か": [["動", "うご"], ["か"]], "動かし": [["動", "うご"], ["かし"]], "動き": [["動", "うご"], ["き"]], "動く": [["動", "うご"], ["く"]], "動作": [["動作", "どうさ"]], "勝ち": [["勝", "か"], ["ち"]], "化": [["化", "か"]], "十分": [["十分", "じゅうぶん"]], "午後": [["午後", "ごご"]], "半分": [["半分", "はんぶん"]], "半減": [["半減", "はんげん"]], "単独": [["単独", "たんどく"]], "単純": [["単純", "たんじゅん"]], "印": [["印", "しるし"]], "原因": [["原因", "げんいん"]], "反復": [["反復", "はんぷく"]], "収まら": [["収", "おさ"], ["まら"]], "収まり": [["収", "おさ"], ["まり"]], "収まる": [["収", "おさ"], ["まる"]], "取ら": [["取", "と"], ["ら"]], "取り": [["取", "と"], ["り"]], "取り出さ": [["取", "と"], ["り"], ["出", "だ"], ["さ"]], "取り出し": [["取", "と"], ["り"], ["出", "だ"], ["し"]], "取り出す": [["取", "と"], ["り"], ["出", "だ"], ["す"]], "取り除か": [["取", "と"], ["り"], ["除", "のぞ"], ["か"]], "取り除き": [["取", "と"], ["り"], ["除", "のぞ"], ["き"]], "取り除く": [["取", "と"], ["り"], ["除", "のぞ"], ["く"]], "取り除け": [["取", "と"], ["り"], ["除", "のぞ"], ["け"]], "取る": [["取", "と"], ["る"]], "取れる": [["取", "と"], ["れる"]], "受け入れ": [["受", "う"], ["け"], ["入", "い"], ["れ"]], "古い": [["古", "ふる"], ["い"]], "古く": [["古", "ふる"], ["く"]], "可能": [["可能", "かのう"]], "台": [["台", "だい"]], "台本": [["台本", "だいほん"]], "右": [["右", "みぎ"]], "右上": [["右上", "みぎうえ"]], "右側": [["右側", "みぎがわ"]], "各": [["各", "かく"]], "各線": [["各線", "かくせん"]], "各自": [["各自", "かくじ"]], "各行": [["各行", "かくぎょう"]], "合成": [["合成", "ごうせい"]], "合計": [["合計", "ごうけい"]], "同じ": [["同", "おな"], ["じ"]], "同じく": [["同", "おな"], ["じく"]], "同数": [["同数", "どうすう"]], "同時": [["同時", "どうじ"]], "同様": [["同様", "どうよう"]], "同点": [["同点", "どうてん"]], "名指し": [["名指", "なざ"], ["し"]], "含ま": [["含", "ふく"], ["ま"]], "吹き出し": [["吹", "ふ"], ["き"], ["出", "だ"], ["し"]], "周": [["周", "しゅう"]], "周り": [["周", "まわ"], ["り"]], "呼び出し": [["呼", "よ"], ["び"], ["出", "だ"], ["し"]], "呼ぶ": [["呼", "よ"], ["ぶ"]], "唯一": [["唯一", "ゆいいつ"]], "問い": [["問", "と"], ["い"]], "問う": [["問", "と"], ["う"]], "問題": [["問題", "もんだい"]], "器": [["器", "き"]], "回": [["回", "かい"]], "回帰": [["回帰", "かいき"]], "回数": [["回数", "かいすう"]], "回答": [["回答", "かいとう"]], "回避": [["回避", "かいひ"]], "囲ま": [["囲", "かこ"], ["ま"]], "図": [["図", "ず"]], "固定": [["固定", "こてい"]], "土台": [["土台", "どだい"]], "地図": [["地図", "ちず"]], "埋まっ": [["埋", "う"], ["まっ"]], "埋まり": [["埋", "う"], ["まり"]], "埋め": [["埋", "う"], ["め"]], "埋める": [["埋", "う"], ["める"]], "基": [["基", "もと"]], "基準": [["基準", "きじゅん"]], "場合": [["場合", "ばあい"]], "場所": [["場所", "ばしょ"]], "境界": [["境界", "きょうかい"]], "増": [["増", "ぞう"]], "増え": [["増", "ふ"], ["え"]], "増える": [["増", "ふ"], ["える"]], "増やせ": [["増", "ふ"], ["やせ"]], "変え": [["変", "か"], ["え"]], "変える": [["変", "か"], ["える"]], "変わっ": [["変", "か"], ["わっ"]], "変わら": [["変", "か"], ["わら"]], "変わり": [["変", "か"], ["わり"]], "変わる": [["変", "か"], ["わる"]], "変化": [["変化", "へんか"]], "変化後": [["変化", "へんか"], ["後", "ご"]], "変更": [["変更", "へんこう"]], "外": [["外", "そと"]], "外せる": [["外", "はず"], ["せる"]], "外側": [["外側", "そとがわ"]], "多い": [["多", "おお"], ["い"]], "多く": [["多", "おお"], ["く"]], "多数": [["多数", "たすう"]], "大き": [["大", "おお"], ["き"]], "大きい": [["大", "おお"], ["きい"]], "大きく": [["大", "おお"], ["きく"]], "大きな": [["大", "おお"], ["きな"]], "大半": [["大半", "たいはん"]], "失敗": [["失敗", "しっぱい"]], "奇妙": [["奇妙", "きみょう"]], "奪い合い": [["奪", "うば"], ["い"], ["合", "あ"], ["い"]], "奪い合う": [["奪", "うば"], ["い"], ["合", "あ"], ["う"]], "始まり": [["始", "はじ"], ["まり"]], "始まる": [["始", "はじ"], ["まる"]], "始め": [["始", "はじ"], ["め"]], "始める": [["始", "はじ"], ["める"]], "始末": [["始末", "しまつ"]], "姿": [["姿", "すがた"]], "存在": [["存在", "そんざい"]], "守る": [["守", "まも"], ["る"]], "安い": [["安", "やす"], ["い"]], "安く": [["安", "やす"], ["く"]], "完全": [["完全", "かんぜん"]], "実": [["実", "じつ"]], "実行": [["実行", "じっこう"]], "実質": [["実質", "じっしつ"]], "実際": [["実際", "じっさい"]], "対": [["対", "たい"]], "対し": [["対", "たい"], ["し"]], "対する": [["対", "たい"], ["する"]], "対応": [["対応", "たいおう"]], "対数": [["対数", "たいすう"]], "対照": [["対照", "たいしょう"]], "対象": [["対象", "たいしょう"]], "専用": [["専用", "せんよう"]], "尋ね": [["尋", "たず"], ["ね"]], "導入": [["導入", "どうにゅう"]], "小さ": [["小", "ちい"], ["さ"]], "小さい": [["小", "ちい"], ["さい"]], "小さな": [["小", "ちい"], ["さな"]], "少し": [["少", "すこ"], ["し"]], "少ない": [["少", "すく"], ["ない"]], "少なく": [["少", "すく"], ["なく"]], "少数": [["少数", "しょうすう"]], "尽きる": [["尽", "つ"], ["きる"]], "届い": [["届", "とど"], ["い"]], "届か": [["届", "とど"], ["か"]], "届き": [["届", "とど"], ["き"]], "届く": [["届", "とど"], ["く"]], "層": [["層", "そう"]], "左": [["左", "ひだり"]], "差": [["差", "さ"]], "帯": [["帯", "おび"]], "常": [["常", "つね"]], "幅": [["幅", "はば"]], "平ら": [["平", "ひら"], ["ら"]], "年": [["年", "ねん"]], "広い": [["広", "ひろ"], ["い"]], "度": [["度", "ど"]], "廃止": [["廃止", "はいし"]], "引き": [["引", "ひ"], ["き"]], "引き継ぎ": [["引", "ひ"], ["き"], ["継", "つ"], ["ぎ"]], "引く": [["引", "ひ"], ["く"]], "引け": [["引", "ひ"], ["け"]], "当日": [["当日", "とうじつ"]], "往復": [["往復", "おうふく"]], "後": [["後", "あと"]], "後ろ": [["後", "うし"], ["ろ"]], "後ろ向き": [["後", "うし"], ["ろ"], ["向", "む"], ["き"]], "後方": [["後方", "こうほう"]], "後続": [["後続", "こうぞく"]], "後退": [["後退", "こうたい"]], "必要": [["必要", "ひつよう"]], "応じ": [["応", "おう"], ["じ"]], "性": [["性", "せい"]], "性能": [["性能", "せいのう"]], "意味": [["意味", "いみ"]], "感謝": [["感謝", "かんしゃ"]], "戻し": [["戻", "もど"], ["し"]], "戻っ": [["戻", "もど"], ["っ"]], "戻り": [["戻", "もど"], ["り"]], "戻る": [["戻", "もど"], ["る"]], "所": [["所", "ところ"]], "手がかり": [["手", "て"], ["がかり"]], "手前": [["手前", "てまえ"]], "手放し": [["手放", "てばな"], ["し"]], "手放す": [["手放", "てばな"], ["す"]], "押し出さ": [["押", "お"], ["し"], ["出", "だ"], ["さ"]], "押し出す": [["押", "お"], ["し"], ["出", "だ"], ["す"]], "押し進め": [["押", "お"], ["し"], ["進", "すす"], ["め"]], "押下": [["押下", "おうか"]], "担当": [["担当", "たんとう"]], "拒否": [["拒否", "きょひ"]], "拡張": [["拡張", "かくちょう"]], "持た": [["持", "も"], ["た"]], "持ち": [["持", "も"], ["ち"]], "持っ": [["持", "も"], ["っ"]], "持つ": [["持", "も"], ["つ"]], "持て": [["持", "も"], ["て"]], "持てる数": [["持", "も"], ["てる"], ["数", "かず"]], "指し": [["指", "さ"], ["し"]], "指し示す": [["指", "さ"], ["し"], ["示", "しめ"], ["す"]], "指す": [["指", "さ"], ["す"]], "捕捉": [["捕捉", "ほそく"]], "捨て": [["捨", "す"], ["て"]], "捨てる": [["捨", "す"], ["てる"]], "探す": [["探", "さが"], ["す"]], "探索": [["探索", "たんさく"]], "揃え": [["揃", "そろ"], ["え"]], "揃わ": [["揃", "そろ"], ["わ"]], "描か": [["描", "えが"], ["か"]], "揺れ": [["揺", "ゆ"], ["れ"]], "揺れる": [["揺", "ゆ"], ["れる"]], "操作": [["操作", "そうさ"]], "改善": [["改善", "かいぜん"]], "教え": [["教", "おし"], ["え"]], "教訓": [["教訓", "きょうくん"]], "散らばっ": [["散", "ち"], ["らばっ"]], "数": [["数", "すう"]], "数え": [["数", "かぞ"], ["え"]], "数える": [["数", "かぞ"], ["える"]], "数値": [["数値", "すうち"]], "数字": [["数字", "すうじ"]], "数：": [["数", "かず"], ["："]], "文字": [["文字", "もじ"]], "新": [["新", "しん"]], "新しい": [["新", "あたら"], ["しい"]], "新規": [["新規", "しんき"]], "方": [["方", "かた"]], "方法": [["方法", "ほうほう"]], "既に": [["既", "すで"], ["に"]], "既知": [["既知", "きち"]], "日": [["日", "にち"]], "旧": [["旧", "きゅう"]], "早く": [["早", "はや"], ["く"]], "早送り": [["早送", "はやおく"], ["り"]], "時": [["時", "じ"]], "時刻": [["時刻", "じこく"]], "時点": [["時点", "じてん"]], "時計": [["時計", "とけい"]], "時間": [["時間", "じかん"]], "曲がり": [["曲", "ま"], ["がり"]], "曲がり方": [["曲", "ま"], ["がり"], ["方", "かた"]], "曲がる": [["曲", "ま"], ["がる"]], "曲げる": [["曲", "ま"], ["げる"]], "書": [["書", "しょ"]], "書い": [["書", "か"], ["い"]], "書か": [["書", "か"], ["か"]], "書き": [["書", "か"], ["き"]], "書き出さ": [["書", "か"], ["き"], ["出", "だ"], ["さ"]], "書き出し": [["書", "か"], ["き"], ["出", "だ"], ["し"]], "書き出す": [["書", "か"], ["き"], ["出", "だ"], ["す"]], "書き込ま": [["書", "か"], ["き"], ["込", "こ"], ["ま"]], "書き込み": [["書", "か"], ["き"], ["込", "こ"], ["み"]], "書き込む": [["書", "か"], ["き"], ["込", "こ"], ["む"]], "書き込ん": [["書", "か"], ["き"], ["込", "こ"], ["ん"]], "書く": [["書", "か"], ["く"]], "最も": [["最", "もっと"], ["も"]], "最初": [["最初", "さいしょ"]], "最大": [["最大", "さいだい"]], "最安": [["最安", "さいやす"]], "最寄り": [["最寄", "もよ"], ["り"]], "最後": [["最後", "さいご"]], "最終": [["最終", "さいしゅう"]], "月": [["月", "がつ"]], "有意": [["有意", "ゆうい"]], "有無": [["有無", "うむ"]], "未": [["未", "み"]], "未定": [["未定", "みてい"]], "未満": [["未満", "みまん"]], "末尾": [["末尾", "まつび"]], "本": [["本", "ぽん"]], "本体": [["本体", "ほんたい"]], "本当": [["本当", "ほんとう"]], "本文": [["本文", "ほんぶん"]], "本物": [["本物", "ほんもの"]], "来": [["来", "き"]], "枚": [["枚", "まい"]], "枠": [["枠", "わく"]], "根拠": [["根拠", "こんきょ"]], "桁違い": [["桁違", "けたちが"], ["い"]], "検出": [["検出", "けんしゅつ"]], "検証": [["検証", "けんしょう"]], "模式": [["模式", "もしき"]], "欠け": [["欠", "か"], ["け"]], "次": [["次", "つぎ"]], "次々": [["次々", "つぎつぎ"]], "止まっ": [["止", "と"], ["まっ"]], "止まり": [["止", "と"], ["まり"]], "止まる": [["止", "と"], ["まる"]], "正し": [["正", "ただ"], ["し"]], "正確": [["正確", "せいかく"]], "歩": [["歩", "ほ"]], "歩い": [["歩", "ある"], ["い"]], "歩か": [["歩", "ある"], ["か"]], "歩き": [["歩", "ある"], ["き"]], "歩く": [["歩", "ある"], ["く"]], "歩み": [["歩", "あゆ"], ["み"]], "歴史": [["歴史", "れきし"]], "残さ": [["残", "のこ"], ["さ"]], "残し": [["残", "のこ"], ["し"]], "残す": [["残", "のこ"], ["す"]], "残っ": [["残", "のこ"], ["っ"]], "残ら": [["残", "のこ"], ["ら"]], "残り": [["残", "のこ"], ["り"]], "残る": [["残", "のこ"], ["る"]], "段": [["段", "だん"]], "段階": [["段階", "だんかい"]], "毎": [["毎", "まい"]], "毎秒": [["毎秒", "まいびょう"]], "比": [["比", "ひ"]], "比べ": [["比", "くら"], ["べ"]], "比率": [["比率", "ひりつ"]], "比較": [["比較", "ひかく"]], "求め": [["求", "もと"], ["め"]], "求める": [["求", "もと"], ["める"]], "決して": [["決", "けっ"], ["して"]], "決まる": [["決", "き"], ["まる"]], "決め": [["決", "き"], ["め"]], "決める": [["決", "き"], ["める"]], "注意": [["注意", "ちゅうい"]], "注記": [["注記", "ちゅうき"]], "消え": [["消", "き"], ["え"]], "消える": [["消", "き"], ["える"]], "消去": [["消去", "しょうきょ"]], "消費": [["消費", "しょうひ"]], "深い": [["深", "ふか"], ["い"]], "深く": [["深", "ふか"], ["く"]], "済み": [["済", "ず"], ["み"]], "減っ": [["減", "へ"], ["っ"]], "減らし": [["減", "へ"], ["らし"]], "減らす": [["減", "へ"], ["らす"]], "減り": [["減", "へ"], ["り"]], "減る": [["減", "へ"], ["る"]], "渡し": [["渡", "わた"], ["し"]], "測ら": [["測", "はか"], ["ら"]], "測り": [["測", "はか"], ["り"]], "測る": [["測", "はか"], ["る"]], "測定": [["測定", "そくてい"]], "満たさ": [["満", "み"], ["たさ"]], "満ちる": [["満", "み"], ["ちる"]], "満杯": [["満杯", "まんぱい"]], "源": [["源", "みなもと"]], "灰色": [["灰色", "はいいろ"]], "点": [["点", "てん"]], "無": [["無", "む"]], "無駄": [["無駄", "むだ"]], "照らし合わせ": [["照", "て"], ["らし"], ["合", "あ"], ["わせ"]], "照合": [["照合", "しょうごう"]], "版": [["版", "ばん"]], "物差し": [["物差", "ものさ"], ["し"]], "特有": [["特有", "とくゆう"]], "状態": [["状態", "じょうたい"]], "現し": [["現", "あらわ"], ["し"]], "現れ": [["現", "あらわ"], ["れ"]], "現れる": [["現", "あらわ"], ["れる"]], "現在": [["現在", "げんざい"]], "理由": [["理由", "りゆう"]], "生き": [["生", "い"], ["き"]], "画": [["画", "が"]], "画面": [["画面", "がめん"]], "留まっ": [["留", "とど"], ["まっ"]], "留まる": [["留", "とど"], ["まる"]], "番号": [["番号", "ばんごう"]], "疑い": [["疑", "うたが"], ["い"]], "疑う": [["疑", "うたが"], ["う"]], "疑問": [["疑問", "ぎもん"]], "発揮": [["発揮", "はっき"]], "発表": [["発表", "はっぴょう"]], "登壇": [["登壇", "とうだん"]], "登録": [["登録", "とうろく"]], "皆": [["皆", "みな"]], "目": [["目", "め"]], "目標": [["目標", "もくひょう"]], "目盛": [["目盛", "めもり"]], "目盛り": [["目盛", "めも"], ["り"]], "直さ": [["直", "なお"], ["さ"]], "直し": [["直", "なお"], ["し"]], "直す": [["直", "なお"], ["す"]], "直前": [["直前", "ちょくぜん"]], "直後": [["直後", "ちょくご"]], "直接": [["直接", "ちょくせつ"]], "直近": [["直近", "ちょっきん"]], "着地": [["着地", "ちゃくち"]], "短い": [["短", "みじか"], ["い"]], "短く": [["短", "みじか"], ["く"]], "破線": [["破線", "はせん"]], "確かめ": [["確", "たし"], ["かめ"]], "確保": [["確保", "かくほ"]], "確認": [["確認", "かくにん"]], "示さ": [["示", "しめ"], ["さ"]], "示し": [["示", "しめ"], ["し"]], "示す": [["示", "しめ"], ["す"]], "示せ": [["示", "しめ"], ["せ"]], "私": [["私", "わたし"]], "秒": [["秒", "びょう"]], "移し": [["移", "うつ"], ["し"]], "移っ": [["移", "うつ"], ["っ"]], "移り": [["移", "うつ"], ["り"]], "移る": [["移", "うつ"], ["る"]], "移動": [["移動", "いどう"]], "種類": [["種類", "しゅるい"]], "穴": [["穴", "あな"]], "空": [["空", "から"]], "空い": [["空", "あ"], ["い"]], "空き": [["空", "あ"], ["き"]], "答え": [["答", "こた"], ["え"]], "答える": [["答", "こた"], ["える"]], "節": [["節", "せつ"]], "節約": [["節約", "せつやく"]], "範囲": [["範囲", "はんい"]], "約": [["約", "やく"]], "細い": [["細", "ほそ"], ["い"]], "終わり": [["終", "お"], ["わり"]], "終わる": [["終", "お"], ["わる"]], "終了": [["終了", "しゅうりょう"]], "組": [["組", "くみ"]], "経": [["経", "へ"]], "経時": [["経時", "けいじ"]], "経由": [["経由", "けいゆ"]], "経路": [["経路", "けいろ"]], "経過": [["経過", "けいか"]], "結合": [["結合", "けつごう"]], "結果": [["結果", "けっか"]], "続い": [["続", "つづ"], ["い"]], "続き": [["続", "つづ"], ["き"]], "続く": [["続", "つづ"], ["く"]], "続け": [["続", "つづ"], ["け"]], "続ける": [["続", "つづ"], ["ける"]], "網掛け": [["網掛", "あみか"], ["け"]], "線": [["線", "せん"]], "線形": [["線形", "せんけい"]], "締めくくり": [["締", "し"], ["めくくり"]], "縮小": [["縮小", "しゅくしょう"]], "繰り返さ": [["繰", "く"], ["り"], ["返", "かえ"], ["さ"]], "繰り返し": [["繰", "く"], ["り"], ["返", "かえ"], ["し"]], "繰り返す": [["繰", "く"], ["り"], ["返", "かえ"], ["す"]], "置い": [["置", "お"], ["い"]], "置き": [["置", "お"], ["き"]], "者": [["者", "しゃ"]], "聞き": [["聞", "き"], ["き"]], "自体": [["自体", "じたい"]], "自分": [["自分", "じぶん"]], "自動": [["自動", "じどう"]], "良い": [["良", "よ"], ["い"]], "草稿": [["草稿", "そうこう"]], "落ち": [["落", "お"], ["ち"]], "落ち込み": [["落", "お"], ["ち"], ["込", "こ"], ["み"]], "薄い": [["薄", "うす"], ["い"]], "行": [["行", "ぎょう"]], "行い": [["行", "おこな"], ["い"]], "行き来": [["行", "い"], ["き"], ["来", "き"]], "行く": [["行", "い"], ["く"]], "行っ": [["行", "い"], ["っ"]], "行へ": [["行", "ぎょう"], ["へ"]], "行数": [["行数", "ぎょうすう"]], "表": [["表", "ひょう"]], "表示": [["表示", "ひょうじ"]], "表示中": [["表示中", "ひょうじちゅう"]], "裏": [["裏", "うら"]], "複数": [["複数", "ふくすう"]], "要ら": [["要", "い"], ["ら"]], "覆い": [["覆", "おお"], ["い"]], "覆う": [["覆", "おお"], ["う"]], "見": [["見", "み"]], "見え": [["見", "み"], ["え"]], "見える": [["見", "み"], ["える"]], "見せ": [["見", "み"], ["せ"]], "見つかり": [["見", "み"], ["つかり"]], "見つかる": [["見", "み"], ["つかる"]], "見なす": [["見", "み"], ["なす"]], "見る": [["見", "み"], ["る"]], "見出し": [["見出", "みだ"], ["し"]], "見積もり": [["見積", "みつ"], ["もり"]], "覚え": [["覚", "おぼ"], ["え"]], "覚えた値": [["覚", "おぼ"], ["えた"], ["値", "あたい"]], "覚える": [["覚", "おぼ"], ["える"]], "観察": [["観察", "かんさつ"]], "解放": [["解放", "かいほう"]], "解除": [["解除", "かいじょ"]], "触れ": [["触", "ふ"], ["れ"]], "触れる": [["触", "ふ"], ["れる"]], "言う": [["言", "い"], ["う"]], "言える": [["言", "い"], ["える"]], "言語": [["言語", "げんご"]], "計上": [["計上", "けいじょう"]], "計時": [["計時", "けいじ"]], "計測": [["計測", "けいそく"]], "計測後": [["計測", "けいそく"], ["後", "ご"]], "計算": [["計算", "けいさん"]], "記憶": [["記憶", "きおく"]], "記録": [["記録", "きろく"]], "訪れ": [["訪", "おとず"], ["れ"]], "訪問": [["訪問", "ほうもん"]], "設定": [["設定", "せってい"]], "許す": [["許", "ゆる"], ["す"]], "許容": [["許容", "きょよう"]], "評価": [["評価", "ひょうか"]], "試し": [["試", "ため"], ["し"]], "詰め": [["詰", "つ"], ["め"]], "誤っ": [["誤", "あやま"], ["っ"]], "説明": [["説明", "せつめい"]], "読ま": [["読", "よ"], ["ま"]], "読み": [["読", "よ"], ["み"]], "読み上げ": [["読", "よ"], ["み"], ["上", "あ"], ["げ"]], "読み取り": [["読", "よ"], ["み"], ["取", "と"], ["り"]], "読み取り中": [["読", "よ"], ["み"], ["取", "と"], ["り"], ["中", "ちゅう"]], "読み手": [["読", "よ"], ["み"], ["手", "て"]], "読み書き": [["読", "よ"], ["み"], ["書", "か"], ["き"]], "読み直さ": [["読", "よ"], ["み"], ["直", "なお"], ["さ"]], "読み直し": [["読", "よ"], ["み"], ["直", "なお"], ["し"]], "読み直す": [["読", "よ"], ["み"], ["直", "なお"], ["す"]], "読み込ま": [["読", "よ"], ["み"], ["込", "こ"], ["ま"]], "読み込み": [["読", "よ"], ["み"], ["込", "こ"], ["み"]], "読み込む": [["読", "よ"], ["み"], ["込", "こ"], ["む"]], "読み込ん": [["読", "よ"], ["み"], ["込", "こ"], ["ん"]], "読み進め": [["読", "よ"], ["み"], ["進", "すす"], ["め"]], "読み進める": [["読", "よ"], ["み"], ["進", "すす"], ["める"]], "読み違え": [["読", "よ"], ["み"], ["違", "ちが"], ["え"]], "読む": [["読", "よ"], ["む"]], "読め": [["読", "よ"], ["め"]], "読める": [["読", "よ"], ["める"]], "読ん": [["読", "よ"], ["ん"]], "読取": [["読取", "よみとり"]], "読込": [["読込", "よみこみ"]], "誰": [["誰", "だれ"]], "調べる": [["調", "しら"], ["べる"]], "論": [["論", "ろん"]], "論理": [["論理", "ろんり"]], "講演": [["講演", "こうえん"]], "負け": [["負", "ま"], ["け"]], "質問": [["質問", "しつもん"]], "質疑": [["質疑", "しつぎ"]], "走ら": [["走", "はし"], ["ら"]], "起き": [["起", "お"], ["き"]], "起きる": [["起", "お"], ["きる"]], "超え": [["超", "こ"], ["え"]], "超える": [["超", "こ"], ["える"]], "超過": [["超過", "ちょうか"]], "越え": [["越", "こ"], ["え"]], "足し": [["足", "た"], ["し"]], "足した数": [["足", "た"], ["した"], ["数", "かず"]], "足し合わせ": [["足", "た"], ["し"], ["合", "あ"], ["わせ"]], "足り": [["足", "た"], ["り"]], "足りる": [["足", "た"], ["りる"]], "距離": [["距離", "きょり"]], "跡": [["跡", "あと"]], "踏ん": [["踏", "ふ"], ["ん"]], "軸": [["軸", "じく"]], "輪郭": [["輪郭", "りんかく"]], "込": [["込", "こみ"]], "近い": [["近", "ちか"], ["い"]], "返し": [["返", "かえ"], ["し"]], "返す": [["返", "かえ"], ["す"]], "追い出さ": [["追", "お"], ["い"], ["出", "だ"], ["さ"]], "追加": [["追加", "ついか"]], "追記": [["追記", "ついき"]], "退役": [["退役", "たいえき"]], "送っ": [["送", "おく"], ["っ"]], "逆": [["逆", "ぎゃく"]], "途中": [["途中", "とちゅう"]], "通し": [["通", "とお"], ["し"]], "通っ": [["通", "とお"], ["っ"]], "通り": [["通", "とお"], ["り"]], "通過": [["通過", "つうか"]], "速": [["速", "はや"]], "速い": [["速", "はや"], ["い"]], "速く": [["速", "はや"], ["く"]], "進み": [["進", "すす"], ["み"]], "進む": [["進", "すす"], ["む"]], "遅い": [["遅", "おそ"], ["い"]], "遅く": [["遅", "おそ"], ["く"]], "過ぎ": [["過", "す"], ["ぎ"]], "達し": [["達", "たっ"], ["し"]], "違い": [["違", "ちが"], ["い"]], "違う": [["違", "ちが"], ["う"]], "遠く": [["遠", "とお"], ["く"]], "適用": [["適用", "てきよう"]], "適用後": [["適用", "てきよう"], ["後", "ご"]], "遷移": [["遷移", "せんい"]], "選ば": [["選", "えら"], ["ば"]], "選び": [["選", "えら"], ["び"]], "選ぶ": [["選", "えら"], ["ぶ"]], "避け": [["避", "さ"], ["け"]], "避ける": [["避", "さ"], ["ける"]], "部分": [["部分", "ぶぶん"]], "配列": [["配列", "はいれつ"]], "重なっ": [["重", "かさ"], ["なっ"]], "量": [["量", "りょう"]], "長": [["長", "なが"]], "長い": [["長", "なが"], ["い"]], "長く": [["長", "なが"], ["く"]], "閉じ": [["閉", "と"], ["じ"]], "閉じる": [["閉", "と"], ["じる"]], "閉じ込め": [["閉", "と"], ["じ"], ["込", "こ"], ["め"]], "開き": [["開", "ひら"], ["き"]], "開始": [["開始", "かいし"]], "間": [["間", "あいだ"]], "間引い": [["間引", "まび"], ["い"]], "間引か": [["間引", "まび"], ["か"]], "間引き": [["間引", "まび"], ["き"]], "間引く": [["間引", "まび"], ["く"]], "間隔": [["間隔", "かんかく"]], "関する": [["関", "かん"], ["する"]], "関係": [["関係", "かんけい"]], "関数": [["関数", "かんすう"]], "防ぐ": [["防", "ふせ"], ["ぐ"]], "限ら": [["限", "かぎ"], ["ら"]], "限界": [["限界", "げんかい"]], "除く": [["除", "のぞ"], ["く"]], "隙間": [["隙間", "すきま"]], "隠し": [["隠", "かく"], ["し"]], "隠れ": [["隠", "かく"], ["れ"]], "隣": [["隣", "となり"]], "集約": [["集約", "しゅうやく"]], "離れ": [["離", "はな"], ["れ"]], "離れる": [["離", "はな"], ["れる"]], "青": [["青", "あお"]], "静か": [["静", "しず"], ["か"]], "静止": [["静止", "せいし"]], "音声": [["音声", "おんせい"]], "項目": [["項目", "こうもく"]], "順": [["順", "じゅん"]], "順序": [["順序", "じゅんじょ"]], "順番": [["順番", "じゅんばん"]], "頻繁": [["頻繁", "ひんぱん"]], "頼っ": [["頼", "たよ"], ["っ"]], "願い": [["願", "ねが"], ["い"]], "高い": [["高", "たか"], ["い"]], "高速": [["高速", "こうそく"]]};
 /* Furigana for the Japanese deck; tools/i18n.py apply ja puts this file in
    pgconfdev2027-talk.ja.html with RUBY_WORDS, the table from i18n/ja-ruby.json
    and i18n/ja-ruby-fix.json (surface -> runs, a run is [kanji, reading] or

@@ -842,7 +842,7 @@
       "check": "text",
       "section": 17,
       "source": "Sec 17",
-      "facts": {"pool_cap_mb": 2, "a1_zero_blocks": 11568, "l5_ptrs": 402, "l5_file_blocks": 133, "l6_ptrs": 562, "l6_file_blocks": 843}
+      "facts": {"a1_zero_blocks": 11568, "l5_ptrs": 402, "l5_file_blocks": 133, "l6_ptrs": 562, "l6_file_blocks": 843}
     },
     "t_sec18": {
       "label": "text facts, Sec 18",
@@ -2238,7 +2238,7 @@ meson test -C &lt;build&gt; \
     <p data-key>Rows two to four, same order: every block already in a buffer; nothing read; counter unchanged. The same back and forth as the previous slide, far fewer switches.</p>
     <p data-key data-rpr>Real case: block reads <span data-v="pool.read.{A3.before}" data-fmt="big"></span> -&gt; <span data-v="pool.read.{A3.after}" data-fmt="big"></span>; time <span data-v="pool.ms.{A3.before}" data-fmt="dur"></span> -&gt; <span data-v="pool.ms.{A3.after}" data-fmt="dur"></span>, <span data-v="pool.ms.{A3.before}/pool.ms.{A3.after}" data-fmt="x1"></span>x faster.</p>
     <p data-rpr>Why: <span data-v="cases.t_sec17.facts.l5_ptrs" data-fmt="int"></span> read pointers, and a file of only about <span data-v="cases.t_sec17.facts.l5_file_blocks" data-fmt="int"></span> blocks: every block the read positions span has a pointer resting in it and is held, so none is evicted until its last pointer leaves. The speedup comes from memory outside work_mem.</p>
-    <p>Other temp files hold nothing: they keep temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>, one buffer, as before.</p>
+    <p>Other temp files hold nothing: they keep one buffer for their position plus temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>: two buffers, one more than before. Hash join batch files keep one.</p>
     <p>Which blocks stay, and which buffer is reused: next.</p>
     <ol class="cues">
       <li>Blocks, read positions around r, the write end in its buffer, room in the pool for more; the one-buffer count in gray</li>
@@ -2250,30 +2250,30 @@ meson test -C &lt;build&gt; \
 </section>
 <section class="slide" id="s25" data-section="6" data-loop="fix" data-turn="3" data-anim="A7" data-mode="holds" data-steps="10" data-src="t_sec9">
   <h2>Holds: which blocks stay</h2>
-  <p class="lead">Every read pointer and the write end hold the block they are in; a held buffer is never reused; the reader steps on its own stones</p>
-  <div class="body"><svg class="anim" viewBox="0 0 1136 446" role="img" aria-label="Animation A7: resting read pointers and the write end hold their blocks; the pointer that was reading holds its block, its stone just behind it, and one more buffer has no holds; it stops, the switch drops its stone, and the pointer at the front takes over; with no stone its first new block takes the least recently used buffer, then the block it leaves becomes a stone and the next block reuses it; blocks already in buffers are passed, leaving up to two stones behind, which the next misses use oldest first; a jump takes the oldest stone and leaves none, the block left drops to no holds; the next step picks the least recently used buffer and the jump's block becomes the stone; the count is held blocks plus the extra"></svg></div>
+  <p class="lead">Resting read pointers and the write end hold the block they are in; a held buffer is never reused; the reader holds nothing and steps on its own stones</p>
+  <div class="body"><svg class="anim" viewBox="0 0 1136 446" role="img" aria-label="Animation A7: resting read pointers and the write end hold their blocks; the reader holds nothing and walks on two stones, buffers it took; the other buffers are neutral; a miss takes the old stone that is not the reader's block, else a new buffer while the pool is below held blocks plus one plus the extra, else the old neutral; when the reader stops it holds its block and its other stone goes neutral, and the next reader unholds its block, its first stone; a block found in a buffer is borrowed and changes nothing; the walk reuses its two stones and leaves the neutral buffers alone; a jump leaves its block neutral and takes the stone left; the count is held blocks plus one for the reader plus the extra"></svg></div>
   <aside class="notes">
-    <p>Scaled-down file: <span data-v="replays.A7.blocks"></span> blocks, two extra buffers in this replay. Pointer 2 and the write end rest in their blocks, and so does pointer <span data-v="replays.A7.active"></span> at the front: holds 1 each. Pointer 1 has been reading: it holds its block, and the block it left, just behind it, is its stone. Block 7, which pointer 2 passed long ago, has no holds either.</p>
-    <p data-key>Pointer 1 stops. Its hold is already on the block it stopped in, so there is no hold call. The switch drops its stone: block 4 is now a buffer with no holds and no mark. Pointer <span data-v="replays.A7.active"></span> takes over.</p>
-    <p data-key>It starts in its own block, 1. Block 2 finds no stone, so it takes the buffer with no holds used longest ago: block 7's, next to pointer 2. Block 4, the old stone, was used just now, so it stays. Block 1's hold drops from 1 to 0, and it becomes the stone. Block 3 takes that stone, and block 2 becomes the stone.</p>
-    <p data-key>Block 4 is still in a buffer: no read, and block 3, the reader's own block it left, becomes a second stone. Then pointer 1's block: no read, two holds. Both are borrowed, so the stones stay behind.</p>
-    <p data-key>Stop and look at the pool: six buffers. Three have no holds: blocks 2 and 3, the two stones, and block 4. The next two new blocks take the stones, oldest first; block 4 stays.</p>
-    <p data-key>Block 6 takes the stone at block 2, and block 7 the one at block 3; block 6 becomes a stone. Pointer 2's block: two holds, and block 7 becomes a second stone.</p>
-    <p data-key>Blocks 9 and 10 take the two stones, and block 9 becomes the stone. After its first new block, the walk took no buffer but its own: block 4 is still there.</p>
-    <p data-key>Now a jump, back to block <span data-v="replays.A7.jump"></span>. It takes the stone's buffer and leaves no stone. The hold leaves block 10, which drops to no holds: a plain buffer. Jump after jump is plain least recently used.</p>
-    <p data-key>One step on from the jump: no stone, so the least recently used buffer, block 4's, is picked, and the jump's block, read in by the reader itself, becomes the stone. From here the walk is on its own buffers again.</p>
-    <p data-key>The pool grows to held blocks + extra, the setting temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>. Read pointers + 2 when they rest apart, fewer when they share a block. It grows only as holds require, no cap, and a buffer is not freed when its holds drop. The stones take extra buffers' places, so they add nothing. Switching pointers, or between reading and writing, drops the stones. A file that holds nothing keeps one buffer, as before. Why stones: under plain LRU a walk over adjacent blocks cycles through every unheld buffer and pushes out blocks others will come back to; stones keep the walk on its own buffers, and scattered access still gets the LRU. Only WindowAgg asks for stones, as its read pointers take turns; a store with one reader, such as Material under a merge join, keeps plain LRU, since a restore to the mark walks back over the blocks it just passed.</p>
+    <p>Scaled-down file: <span data-v="replays.A7.blocks"></span> blocks, two extra buffers. Pointer <span data-v="replays.A7.active"></span>, pointer 2 and the write end rest: hold 1 each. Pointer 1 reads on two stones, blocks 4 and 5; block 7 is neutral. A miss takes the old stone that is not the reader's block, else the old neutral.</p>
+    <p data-key>Pointer 1 stops and holds block 5; its stone 4 goes neutral, keeping its use. Pointer <span data-v="replays.A7.active"></span> unholds block 1: no read, its stone at once.</p>
+    <p data-key>Block 2: only the reader's stone, so the old neutral, 7's. Block 3: the old stone, 1's.</p>
+    <p data-key>Blocks 4 and 5 are borrowed: no read, nothing changes.</p>
+    <p data-key>On a borrowed block both stones are free: the stones are a list of two buffers, not the blocks beside the reader.</p>
+    <p data-key>Blocks 6 and 7 take the two stones; block 8 is borrowed.</p>
+    <p data-key>Blocks 9 and 10 the same: the walk never touched block 4.</p>
+    <p data-key>A jump to block <span data-v="replays.A7.jump"></span>: block 10 goes neutral, keeping its use; the miss takes the stone left, 9's.</p>
+    <p data-key>Block 3: only the reader's stone, so the old neutral, 4's. A jump costs one neutral buffer; a walk none.</p>
+    <p data-key>Pool: held blocks + 1 + extra (default <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>), read pointers + 2. A new buffer only with no stone to take. A file with no holds: two buffers, one more than before. Stones in WindowAgg only; at extra 1 they act as LRU.</p>
     <ol class="cues">
-      <li>Resting pointers and the write end hold their blocks; ptr 1 has been reading, its stone just behind it; block 7 has no holds</li>
-      <li>ptr 1 stops: no hold call; the switch drops its stone; ptr <span data-v="replays.A7.active"></span> takes over</li>
-      <li>No stone: least recently used, block 7's; the old stone stays; block 1 becomes the stone, and block 3 takes it</li>
-      <li>Blocks 4 and 5 in buffers: block 3 a second stone; ptr 1's block holds 2</li>
-      <li>Stop: the buffer state; the two stones go next, oldest first; block 4 stays</li>
-      <li>Both stones used; ptr 2's block passed: two stones again</li>
-      <li>Both stones again; block 4 never pushed out</li>
-      <li>A jump: the stone's buffer, no stone; the block left at holds 0</li>
-      <li>A step after the jump: least recently used, block 4's; the jump's block the stone</li>
-      <li>The count: held blocks + extra; the rule; stones in WindowAgg only</li>
+      <li>Resting pointers and the write end hold their blocks; ptr 1 reads on two stones, blocks 4 and 5; block 7 neutral; a miss: the old stone, else the old neutral</li>
+      <li>ptr 1 stops: it holds block 5, block 4 goes neutral; ptr <span data-v="replays.A7.active"></span> unholds block 1, no read, its stone at once</li>
+      <li>Only the reader's stone: block 2 takes the old neutral, 7's; block 3 the old stone, 1's</li>
+      <li>Blocks 4 and 5 borrowed, no read; the stones stay at 2 and 3</li>
+      <li>The pool: on a borrowed block both stones are free; block 4 neutral</li>
+      <li>Blocks 6 and 7 take the two stones; ptr 2's block borrowed</li>
+      <li>Blocks 9 and 10 the same; block 4 never pushed out</li>
+      <li>A jump: block 10 goes neutral; block 2 takes the stone left, 9's</li>
+      <li>A step: only the reader's stone, so the old neutral, 4's; two stones again</li>
+      <li>The count: held blocks + 1 + extra; the rule; stones in WindowAgg only</li>
     </ol>
   </aside>
 </section>
@@ -2287,21 +2287,21 @@ meson test -C &lt;build&gt; \
         <tr><td>Position index</td><td class="g3-in">inside work_mem</td>
           <td>8 bytes per entry; thinned when the budget is full, so it never goes over</td></tr>
         <tr><td>Buffer pool of a tuplestore file</td><td class="g3-out">outside work_mem</td>
-          <td>one buffer per held block + temp_file_extra_buffers (default <span data-v="cases.t_sec9.facts.guc_default"></span>): read pointers + 2 when they rest apart; no cap, 8KB per resting read pointer</td></tr>
+          <td>one buffer per held block + 1 for the reader + temp_file_extra_buffers (default <span data-v="cases.t_sec9.facts.guc_default"></span>): read pointers + 2 when they rest apart; no cap, 8KB per resting read pointer</td></tr>
         <tr><td>Hash join batch files</td><td class="g3-out">outside work_mem</td>
           <td>one buffer per file, as hash join already counts: <span data-stage="0006"></span></td></tr>
       </tbody>
     </table>
     <div class="callout">BufFile buffers were never counted in work_mem. What is new is how many a file can have.
-      <span class="sub">Other temp files hold nothing: they keep temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default"></span>, one buffer per file, as before.</span>
+      <span class="sub">Other temp files hold nothing: they keep 1 + temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default"></span>: two buffers per file, one more than before.</span>
     </div>
   </div>
   <aside class="notes">
     <p>The memory question.</p>
     <p>The position index: inside work_mem; thinning keeps it there.</p>
-    <p>The buffer pool: outside work_mem, as BufFile buffers always were. For a tuplestore one buffer per held block plus the extra: read pointers + 2 when they rest apart. No cap: it grows with the read pointers the query creates, 8 KB each.</p>
+    <p>The buffer pool: outside work_mem, as BufFile buffers always were. For a tuplestore one buffer per held block, one for the reader, plus the extra: read pointers + 2 when they rest apart. No cap: it grows with the read pointers the query creates, 8KB per resting read pointer.</p>
     <p>Hash join batch files: one buffer each.</p>
-    <p>Whether memory outside work_mem is acceptable is for reviewers to decide (slide 36).</p>
+    <p>Whether memory outside work_mem is acceptable is for reviewers to decide (slide 38).</p>
   </aside>
 </section>
 <section class="slide" id="s27" data-section="6" data-loop="fix" data-turn="3" data-src="t_sec10">
@@ -2683,7 +2683,7 @@ meson test -C &lt;build&gt; \
           <tr><td><span class="id">W5</span> lag at a random distance</td><td><span class="warm">cost, left to the setting</span></td>
             <td>holds cover only known positions, so a random lag rereads blocks; a few more extra buffers cut that</td></tr>
           <tr><td><span class="id">W4</span> <span class="id">M1</span> walk away, then come back to the start</td><td><span class="warm">cost, accepted</span></td>
-            <td>the hold moves on with the pointer, so the start is read again; still far fewer reads than at the baseline</td></tr>
+            <td>the reader holds nothing while it walks, so the start is not kept and is read again; still far fewer reads than at the baseline</td></tr>
           <tr><td><span class="id">T3</span> at the <span data-stage="0008"></span></td><td><span class="good">not the code</span></td>
             <td>that commit's code is not on its path; T3 only writes into the OS page cache, and its time swings widely whatever the commit</td></tr>
         </tbody>
@@ -2700,7 +2700,7 @@ meson test -C &lt;build&gt; \
   </div>
   <aside class="notes">
     <p>Every commit's claims checked against the measurements: all confirmed. No wrong result: each case gave one result digest at every stage it runs.</p>
-    <p>The hold rules have costs. Holds protect only known positions: W5, a lag at a random distance, rereads blocks: <span data-v="cases.W5.read.0011" data-fmt="big"></span> reads at the default; that is left to the setting, and with <span data-v="cases.t_sec18.facts.w5_extra_setting" data-fmt="int"></span> extra buffers it reads <span data-v="cases.t_sec18.facts.w5_extra_reads" data-fmt="big"></span>. W4 and M1 walk away and then come back to the start; the hold has moved on with the pointer, so the start is read again. Accepted: W4 still reads <span data-v="cases.W4.read.0011" data-fmt="big"></span> blocks against <span data-v="cases.W4.read.0002" data-fmt="big"></span> at the baseline.</p>
+    <p>The hold rules have costs. Holds protect only known positions: W5, a lag at a random distance, rereads blocks: <span data-v="cases.W5.read.0011" data-fmt="big"></span> reads at the default; that is left to the setting, and with <span data-v="cases.t_sec18.facts.w5_extra_setting" data-fmt="int"></span> extra buffers it reads <span data-v="cases.t_sec18.facts.w5_extra_reads" data-fmt="big"></span>. W4 and M1 walk away and then come back to the start; the reader holds nothing while it walks, so the start is not kept and is read again. Accepted: W4 still reads <span data-v="cases.W4.read.0011" data-fmt="big"></span> blocks against <span data-v="cases.W4.read.0002" data-fmt="big"></span> at the baseline.</p>
     <p>One step looked like a regression: T3 at the portal commit, <span data-v="cases.T3.ms.0007" data-fmt="dur"></span> -&gt; <span data-v="cases.T3.ms.0008" data-fmt="dur"></span>, though that commit's code is not on its path. T3 only writes, about three gigabytes a second into the page cache, and its time swings widely, from about <span data-v="cases.t3_alt.facts.swing_lo_ms" data-fmt="int"></span> to <span data-v="cases.t3_alt.facts.swing_hi_ms" data-fmt="int"></span> milliseconds, whatever the commit.</p>
     <p>Not measured: everything ran on one macOS machine with the temp files in the page cache. No Linux, no real disk.</p>
   </aside>
@@ -2756,14 +2756,14 @@ meson test -C &lt;build&gt; \
       <div class="box">
         <h3>Decided</h3>
         <ul class="list" style="font-size:17px">
-          <li><b>Holds protect only known positions:</b> the read pointers and the write end</li>
+          <li><b>Holds protect only known positions:</b> the resting read pointers and the write end</li>
           <li><b>Random access is left to the setting:</b> W5 gets temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default"></span></li>
           <li><b>Walk away, then come back (W4, M1):</b> the start is not kept; reading it again is accepted</li>
-          <li><b>New block held before the old is released:</b> the block just left outlasts older ones; a step back finds it</li>
+          <li><b>The reader holds nothing and walks on two stones:</b> the block just left is one of them; a step back finds it</li>
         </ul>
         <h3>For reviewers to decide</h3>
         <ul class="list" style="font-size:17px">
-          <li><b>Pool memory outside work_mem, no cap:</b> one buffer per held block + the extra</li>
+          <li><b>Pool memory outside work_mem, no cap:</b> one buffer per held block + 1 for the reader + the extra</li>
           <li><b>The index fills the rest of work_mem</b> at the spill, even when nothing seeks</li>
         </ul>
       </div>
@@ -2779,8 +2779,8 @@ meson test -C &lt;build&gt; \
     </div>
   </div>
   <aside class="notes">
-    <p>Decided for the hold rules: holds protect only known positions; random access, as in W5, is left to temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>; W4 and M1, which walk away and come back to the start, read the start again, and that is accepted; the new block is held before the old one is released, so the block just left stays in a buffer in preference to older ones, and a step back finds it.</p>
-    <p>For reviewers: the pool buffers live outside work_mem with no cap, one per held block plus the extra, read pointers + 2 per file when they rest apart. And the index fills the rest of work_mem at the spill, even when nothing seeks.</p>
+    <p>Decided for the hold rules: holds protect only known positions; random access, as in W5, is left to temp_file_extra_buffers, default <span data-v="cases.t_sec9.facts.guc_default" data-fmt="int"></span>; W4 and M1, which walk away and come back to the start, read the start again, and that is accepted; the reader holds nothing and walks on two stones, so the block just left stays in a buffer, and a step back finds it.</p>
+    <p>For reviewers: the pool buffers live outside work_mem with no cap, one per held block, one for the reader, plus the extra: read pointers + 2 per file when they rest apart. And the index fills the rest of work_mem at the spill, even when nothing seeks.</p>
     <p>The recipe: fix what is underneath first; build the ruler before the fix; read counts, not only the clock; fix one thing and rerun the same ruler; ask where every gain came from.</p>
   </aside>
 </section>
@@ -2839,10 +2839,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
     '4': { name: 'Turn 1: position index', tag: 'TURN 1: POSITION INDEX', start: 16.92 },
     '5': { name: 'Turn 2: backward reads', tag: 'TURN 2: BACKWARD READS', start: 22.33 },
     '6': { name: 'Turn 3: buffer pool', tag: 'TURN 3: BUFFER POOL', start: 26.67 },
-    '7': { name: 'Turn 4: users', tag: 'TURN 4: USERS', start: 39.67 },
-    '8': { name: 'Post-mortem and close', tag: 'POST-MORTEM', start: 42.5 }
+    '7': { name: 'Turn 4: users', tag: 'TURN 4: USERS', start: 41.08 },
+    '8': { name: 'Post-mortem and close', tag: 'POST-MORTEM', start: 43.92 }
   };
-  var TALK_END = 49.42;   /* planned end, minutes (script.en.md est total) */
+  var TALK_END = 52.75;   /* planned end, minutes (script.en.md est total) */
   var LOOP = ['measure', 'observe', 'fix', 'confirm'];
 
   var DATA = JSON.parse(document.getElementById('deck-data').textContent);
@@ -4360,7 +4360,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       o.push('<g class="replay-tag"><rect x="' + X0 + '" y="2" width="' + (tw(tag) * 7.9 + 24) + '" height="26" rx="13"/>' +
         '<text x="' + (X0 + 12) + '" y="20">' + esc(tag) + '</text></g>');
       o.push('<text x="' + X1 + '" y="20" text-anchor="end" class="lbl mut" style="font-size:14px">cell = one block of the temp file; ' +
-        (pool ? 'blue = block held in a buffer' : 'orange = the block in the buffer') + '</text>');
+        (pool ? 'blue = block in a buffer' : 'orange = the block in the buffer') + '</text>');
 
       /* measured panel (step 4): real numbers of the role's case */
       function panel() {
@@ -4496,10 +4496,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         var s = '<g opacity="' + opa2 + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" class="' + (n ? 'boxacc' : 'box') + '"' +
           (strong ? ' style="stroke-width:3.2"' : '') + '/>';
         if (who) {
-          s += '<text x="' + (x + w / 2) + '" y="' + (y + 20) + '" text-anchor="middle" class="lbl" style="font-size:15px;font-weight:600">holds ' + n + '</text>' +
+          s += '<text x="' + (x + w / 2) + '" y="' + (y + 20) + '" text-anchor="middle" class="lbl" style="font-size:15px;font-weight:600">hold ' + n + '</text>' +
             '<text x="' + (x + w / 2) + '" y="' + (y + 38) + '" text-anchor="middle" class="lbl acc" style="font-size:13px">(' + esc(who) + ')</text>';
         } else if (h >= PBH) {
-          s += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 5) + '" text-anchor="middle" class="lbl mut" style="font-size:14px">holds ' + n + '</text>';
+          s += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 5) + '" text-anchor="middle" class="lbl mut" style="font-size:14px">hold ' + n + '</text>';
         }
         return s + '</g>';
       }
@@ -5494,28 +5494,28 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
   /* ------------------------------------------------------------------
      Animation A7 (s25): the BufFile pool, the tuplestore holds and the
      stones, one scaled-down replay with replays.A7.extra extra buffers.
-     The rules (CF 7767): a held buffer is never reused; a block not in a
-     buffer gets a new buffer while the pool has fewer than (buffers held)
-     + extra, else the oldest stone, else the least recently used buffer
-     with holds 0.  The walk keeps as a stone the block of its own it
-     leaves for an adjacent one, up to two; a block found in another
-     buffer is borrowed and never becomes one.  A jump takes the oldest
-     stone and leaves none; a pointer switch drops them all.  Only
-     WindowAgg's tuplestore uses stones.
-     An idle read pointer holds the block it rests in; the one reading
-     holds the block it is in: the buffer comes first, then the hold moves.
-     mode "holds" (10), one key point per step: 1 the resting read
-     pointers and the write end hold their blocks; the pointer reading so
-     far holds its block, its stone just behind it, and block 7 with no
-     holds  2 it stops: its stone is dropped; the pointer at the front
-     takes over  3 block 1 its own, block 2 the least recently used buffer
-     (block 7's), block 3 the stone at block 1  4 blocks 4 and 5 borrowed,
-     block 3 a second stone  5 a stop: the buffer state  6 the two stones
-     used, oldest first; pointer 2's block passed, two stones again
-     7 both stones again; block 4 never pushed out  8 a jump: the oldest
-     stone's buffer, no stone, the block left at holds 0  9 an adjacent
-     step after the jump: least recently used, the jump's block the stone
-     10 the count and the rule; stones in WindowAgg only.
+     The rules (CF 7767), in three grades: hold, stone, neutral.
+     A resting read pointer and the write end hold the block they are in;
+     a held buffer is never reused.  The reader holds nothing and walks on
+     two stones, buffers of its own; every other unheld buffer is neutral.
+     A block not in a buffer takes the old stone that is not the reader's
+     block, else a new buffer while the pool has fewer than (buffers held)
+     + 1 + extra, else the old neutral (least recently used); the block
+     read in becomes a stone.  A block found in a buffer is borrowed and
+     changes nothing.  When the reader stops it holds its block and its
+     other stone goes neutral, keeping its last use; the next reader
+     unholds its block, which is its first stone at once.  A jump leaves
+     its block neutral, keeping its last use, and the miss takes the stone
+     left.  Only WindowAgg's tuplestore uses stones.
+     mode "holds" (10), one key point per step: 1 the grades; ptr 1 on two
+     stones, block 7 neutral; the pool in the order a miss looks  2 ptr 1
+     stops: it holds block 5, block 4 goes neutral; ptr 0 unholds block 1,
+     its stone  3 block 2 the old neutral (block 7's), block 3 the old
+     stone (block 1's)  4 blocks 4 and 5 borrowed  5 the pool: both stones
+     free on a borrowed block  6 blocks 6 and 7 the two stones; ptr 2's
+     block borrowed  7 blocks 9 and 10 the same; block 4 never pushed out
+     8 a jump: block 10 neutral, block 2 the stone left (block 9's)
+     9 a step: the old neutral (block 4's)  10 the count and the rule.
      Every count and verdict is the simulation's.
      ------------------------------------------------------------------ */
   Deck.anim('A7', {
@@ -5533,6 +5533,8 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       function clamp(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
       function ease(x) { x = clamp(x); return x * x * (3 - 2 * x); }
       function pname(i) { return i < 0 ? 'write end' : 'ptr ' + i; }
+      /* the words shown for a grade and for the order inside one */
+      var G = { hold: { t: 'hold ' }, stone: { t: 'stone' }, neutral: { t: 'neutral' }, older: { t: 'old' }, newer: { t: 'new' } };
 
       /* checks: every holder in its own block; the walks go forward */
       var own = {};
@@ -5546,7 +5548,7 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       if (J < 0 || J + 1 >= W - 1) throw new Error('replays.A7: the jump goes far back from where the walk ends');
 
       /* ---- BufFile pool, stone and tuplestore holds ---- */
-      var S = { bufs: [], use: 0, reads: 0, held: [], wheld: -1, active: SPARE_BEHIND, stones: SPARE.slice(), walk: PT[SPARE_BEHIND], own: true };
+      var S = { bufs: [], use: 0, reads: 0, held: [], wheld: -1, active: SPARE_BEHIND, stones: SPARE.concat([PT[SPARE_BEHIND]]), walk: PT[SPARE_BEHIND] };
       function find(b) { for (var i = 0; i < S.bufs.length; i++) if (S.bufs[i].blk === b) return i; return -1; }
       function addBuf(b, holds) {
         S.use++;
@@ -5559,36 +5561,51 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
       function stoneList(a) { return a.join(', '); }
       function nheld() { var n = 0; S.bufs.forEach(function (x) { if (x.holds) n++; }); return n; }
       function access(b) {
-        var i = find(b), filled = i < 0, ev = { blk: b, rule: '', held: [], allow: nheld() + EXTRA, nb: S.bufs.length, prev: S.walk, stones0: S.stones.slice() };
-        var walking = b !== S.walk, adj = S.walk >= 0 && (b === S.walk + 1 || b === S.walk - 1);
-        ev.jump = walking && !adj;
+        var i = find(b), filled = i < 0, from = S.walk;
+        var step = from >= 0 && (b === from + 1 || b === from - 1);
+        var ev = { blk: b, rule: '', held: [], allow: nheld() + 1 + EXTRA, nb: S.bufs.length, prev: from, stones0: S.stones.slice() };
+        ev.jump = b !== from && !step;
+        if (ev.jump && isStone(from)) { dropStone(from); ev.left = from; }   /* the block left goes neutral, keeping its use */
+        ev.nst = S.stones.length;
         if (filled) {
-          if (S.bufs.length < ev.allow) { i = addBuf(-1, 0); ev.rule = 'new'; ev.from = -1; }
+          var take = -1;                                /* the old stone, not the reader's block */
+          S.stones.forEach(function (x) { if (take < 0 && x !== from) take = x; });
+          if (take < 0 && S.bufs.length < ev.allow) { i = addBuf(-1, 0); ev.rule = 'new'; ev.from = -1; }   /* no stone: a new buffer while there is room */
           else {
-            var s = -1, sk = 2;
+            ev.pre = poolRows();
             for (var j = 0; j < S.bufs.length; j++) {
-              var x = S.bufs[j], k = S.stones.indexOf(x.blk);
+              var x = S.bufs[j];
               if (x.holds) { ev.held.push(j); continue; }
-              if (k >= 0) { if (k < sk) { s = j; sk = k; } }
-              else if (i < 0 || x.lu < S.bufs[i].lu) i = j;
+              if (take < 0 && !isStone(x.blk) && (i < 0 || x.lu < S.bufs[i].lu)) i = j;
             }
-            if (s >= 0) { i = s; ev.rule = 'stone'; } else ev.rule = 'lru';
+            if (take >= 0) { i = find(take); ev.rule = 'stone'; } else ev.rule = 'lru';
             ev.from = S.bufs[i].blk;
             dropStone(ev.from);
           }
           S.bufs[i].blk = b; S.bufs[i].holds = 0;
           S.reads++;
-        }
-        if (walking && !adj) { S.stones = []; S.own = filled || S.walk < 0; }   /* a new walk starts on its own block */
-        else if (walking) {
-          var own2 = filled;
-          if (isStone(b)) { dropStone(b); own2 = true; }   /* stepping back onto a stone */
-          if (S.own) addStone(S.walk);
-          S.own = own2;
-        }
-        if (walking) S.walk = b;
+          addStone(b);                                   /* the block read in: the new stone */
+        } else if (b !== from && isStone(b)) { dropStone(b); S.stones.push(b); }   /* back onto a stone: the new one */
+        S.walk = b;
         S.use++; S.bufs[i].lu = S.use; ev.buf = i; ev.stones = S.stones.slice();
         return ev;
+      }
+      /* the pool in the order a miss looks at it: stones, neutral, held */
+      function poolRows() {
+        var st = [], ne = [], hd = [], r = [];
+        S.bufs.forEach(function (x) { if (x.blk < 0) return; if (x.holds) hd.push(x); else if (isStone(x.blk)) st.push(x); else ne.push(x); });
+        st.sort(function (a, b) { return S.stones.indexOf(a.blk) - S.stones.indexOf(b.blk); });
+        ne.sort(function (a, b) { return a.lu - b.lu; });
+        hd.sort(function (a, b) { return a.blk - b.blk; });
+        st.forEach(function (x, k) {
+          var mine = x.blk === S.walk ? ', the reader\'s block' : '';
+          r.push({ blk: x.blk, grade: G.stone.t, c: 'wrm', why: mine ? (st.length > 1 ? G.newer.t : 'the only one') + mine + ': kept' : k === 0 ? 'old: a miss takes it' : G.newer.t });
+        });
+        ne.forEach(function (x, k) {
+          r.push({ blk: x.blk, grade: G.neutral.t, c: 'mut', why: k === 0 ? (ne.length > 1 ? 'old: ' : '') + 'when no stone is taken' : k === ne.length - 1 ? G.newer.t : '' });
+        });
+        hd.forEach(function (x) { r.push({ blk: x.blk, grade: G.hold.t + x.holds, c: 'acc', why: holdersOf(x.blk).map(pname).join(', ') + ': never reused' }); });
+        return r;
       }
       function holdersOf(b) {
         var i = find(b), out = [];
@@ -5607,15 +5624,15 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         return h;
       }
 
-      /* start: the neutral buffer(s) oldest, then the resting holders; the
-         pointer that read last used its stone, then its block, most recently */
+      /* start: the neutral buffer(s) used first, then the resting holders;
+         the reader took its stones last: block SPARE, then its block */
       var pos = PT.slice();
       NEU.forEach(function (b) { addBuf(b, 0); });
-      PT.forEach(function (b, i) { S.held[i] = b; if (i !== SPARE_BEHIND) addBuf(b, 1); });
+      PT.forEach(function (b, i) { S.held[i] = i === SPARE_BEHIND ? -1 : b; if (i !== SPARE_BEHIND) addBuf(b, 1); });
       S.wheld = W; addBuf(W, 1);
       SPARE.forEach(function (b) { addBuf(b, 0); });
-      addBuf(PT[SPARE_BEHIND], 1);               /* the pointer that read last is still the active one */
-      if (S.bufs.length !== nheld() + EXTRA) throw new Error('replays.A7: the pool must start full (held + extra)');
+      addBuf(PT[SPARE_BEHIND], 0);               /* the pointer that read last is still reading: it holds nothing */
+      if (S.bufs.length !== nheld() + 1 + EXTRA) throw new Error('replays.A7: the pool must start full (held + 1 + extra)');
 
       /* ---- the story ---- */
       var evs = [];
@@ -5626,21 +5643,20 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           evs.push({ m: m, st: st, t0: t0 + u * i, t1: t0 + u * (i + 1), kind: 'walk', blk: b });
       }
       var P1 = PT[SPARE_BEHIND], P2 = PT.filter(function (b, i) { return i !== A && i !== SPARE_BEHIND; })[0];
-      evs.push({ m: 0, st: 2, t0: 0.2, t1: 0.3, kind: 'stop', next: A });         /* the reader takes over; the stone is dropped */
-      walk(0, 3, PT[A] - 1, PT[A] + 2, 0, 1);                                     /* its own block, then no stone: least recently used; the stone */
-      walk(0, 4, PT[A] + 2, P1, 0, 1);                                            /* the stone carried; a resting pointer's block */
+      evs.push({ m: 0, st: 2, t0: 0.2, t1: 0.3, kind: 'stop', next: A });         /* ptr 1 holds; its other stone goes neutral; ptr 0 takes over */
+      walk(0, 3, PT[A], PT[A] + 2, 0, 1);                                         /* only the reader's stone: the old neutral; then the old stone */
+      walk(0, 4, PT[A] + 2, P1, 0, 1);                                            /* borrowed: a neutral buffer, a resting pointer's block */
       evs.push({ m: 0, st: 5, t0: 0, t1: 0, kind: 'tails' });                     /* stop: the buffer state */
-      walk(0, 6, P1, P2, 0, 1);                                                   /* the far stone; buffers passed on the way */
-      walk(0, 7, P2, W - 1, 0, 1);                                                /* the stone again, then least recently used */
-      evs.push({ m: 0, st: 8, t0: 0, t1: 1, kind: 'walk', blk: J });              /* a jump */
-      evs.push({ m: 0, st: 9, t0: 0, t1: 1, kind: 'walk', blk: J + 1 });          /* an adjacent step after it */
+      walk(0, 6, P1, P2, 0, 1);                                                   /* the two stones; a resting pointer's block borrowed */
+      walk(0, 7, P2, W - 1, 0, 1);                                                /* the two stones again */
+      evs.push({ m: 0, st: 8, t0: 0, t1: 1, kind: 'walk', blk: J });              /* a jump: its block neutral, the stone left */
+      evs.push({ m: 0, st: 9, t0: 0, t1: 1, kind: 'walk', blk: J + 1 });          /* a step: only the reader's stone, the old neutral */
 
       var AT = 0.22, SL0 = 0.55, SL1 = 0.78;
       var cur = PT[SPARE_BEHIND], base = null, hide = false;
-      var bx = null, slide = null, pulse = null, lines = [], marks = {}, table = null, lastWalk = false, tails = null;
+      var bx = null, slide = null, pulse = null, lines = [], marks = {}, lastWalk = false, pool = null, quiet = false;
       var disp = {};     /* buffer -> holds shown before the move's hold and unhold land */
       function stoneLine(ev) {
-        if (ev.jump) return '   no stone after a jump';
         if (stoneList(ev.stones) === stoneList(ev.stones0)) return ev.stones.length ? '   the stones stay: block ' + stoneList(ev.stones) : '';
         return ev.stones.length ? '   stones now: block ' + stoneList(ev.stones) : '   no stone now';
       }
@@ -5653,79 +5669,86 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           if (s < AT) { bx = cur + (e.blk - cur) * ease(s / AT); return; }
           bx = null;
           cur = e.blk; pos[S.active] = cur;
-          var ev = access(e.blk);
-          var old = holdBlock(S.active, e.blk);   /* order: the buffer first, then the hold */
+          var ev = access(e.blk);                 /* the reader holds nothing: no hold, no unhold */
           if (!now) return;
-          /* shown in the code's order (follow_block): the new block is in a
-             buffer while the old one is still held, then hold, then unhold */
-          var tH = ev.rule ? SL1 + (1 - SL1) * 0.35 : AT + 0.15;
           var tU = ev.rule ? SL1 + (1 - SL1) * 0.7 : 0.65;
-          if (old !== -2) {
-            var ni = find(e.blk), oj = old >= 0 ? find(old) : -1;
-            if (s < tH && ni >= 0) disp[ni] = { d: -1, drop: S.active };
-            if (s < tU && oj >= 0) disp[oj] = { d: 1, add: S.active };
-          }
           marks = {};
           if (lastWalk) lines = [];
           lastWalk = true;
-          var b = e.blk, oi = old >= 0 ? find(old) : -1, jt = ev.jump ? ', a jump from block ' + ev.prev : '';
+          var b = e.blk, jt = ev.jump ? ', a jump from block ' + ev.prev : '';
           if (!ev.rule) {
             marks[ev.buf] = { t: 'found, no read', c: 'good' };
             if (hide) lines.push('block ' + b + ': in a buffer: no read');
             else lines.push('block ' + b + ': in a buffer, no read' + jt +
-              (s >= tH ? '; hold it: holds ' + S.bufs[ev.buf].holds + ' (' + holdersOf(b).map(pname).join(', ') + ')' : '') +
-              (s >= tU && old >= 0 ? ', then unhold block ' + old : ''));
+              (S.bufs[ev.buf].holds ? ' (held by ' + holdersOf(b).map(pname).join(', ') + ')' : ''));
             if (s >= tU && stoneLine(ev)) lines.push(stoneLine(ev));
           } else {
-            if (ev.rule !== 'new' && s >= AT + 0.12) ev.held.forEach(function (k) { if (S.bufs[k].holds || (disp[k] && disp[k].d > 0)) marks[k] = { t: 'held -> skip', c: 'mut' }; });
-            if (s >= AT + 0.2) marks[ev.buf] = { t: ev.rule === 'new' ? 'new buffer' : ev.rule === 'stone' ? 'stone -> use' : '-> use', c: ev.rule === 'stone' ? 'wrm' : 'acc' };
-            if (ev.rule === 'new') lines.push('block ' + b + ': not in a buffer; held ' + (ev.allow - EXTRA) + ' + extra ' + EXTRA + ' = ' + ev.allow + ' > pool ' + ev.nb + ': a new buffer');
-            else if (ev.rule === 'stone') lines.push('block ' + b + ': not in a buffer' + jt + '; the stone, block ' + ev.from + '\'s -> use');
-            else {
-              lines.push('block ' + b + ': not in a buffer' + jt + ', no stone: least recently used');
-              lines.push('   with holds 0, block ' + ev.from + '\'s -> use');
+            quiet = s < SL1;                                /* no stone labels while a buffer moves */
+            if (!quiet && (ev.rule === 'new' || ev.stones.length > 1)) marks[ev.buf] = { t: ev.rule === 'new' ? 'new buffer' : G.newer.t, c: 'wrm' };   /* the block read in: the new stone */
+            if (ev.rule === 'new') lines.push('block ' + b + ': not in a buffer; held ' + (ev.allow - 1 - EXTRA) + ' + 1 + extra ' + EXTRA + ' = ' + ev.allow + ' > pool ' + ev.nb + ': a new buffer');
+            else if (ev.rule === 'stone' && !ev.jump) lines.push('block ' + b + ': not in a buffer; the old stone, block ' + ev.from + '\'s -> use');
+            else if (ev.rule === 'stone') {
+              lines.push('block ' + b + ': not in a buffer' + jt + ':');
+              lines.push('   block ' + ev.left + ' left goes neutral; the stone left, block ' + ev.from + '\'s -> use');
+            } else {
+              lines.push('block ' + b + ': not in a buffer' + jt + ', ' + (ev.nst ? 'only the reader\'s stone:' : 'no stone:'));
+              lines.push('   the old neutral, block ' + ev.from + '\'s -> use');
             }
-            table = { ev: ev, s: s };
-            if (ev.rule !== 'new' && s < SL1) slide = { buf: ev.buf, from: ev.from, to: b, q: ease((s - SL0) / (SL1 - SL0)) };
+            if (ev.pre && step >= 8 && s >= AT) {
+              ev.pre.forEach(function (r) {
+                if (r.blk === ev.from) { r.use = true; r.why = ev.rule === 'stone' ? 'the old stone -> use' : 'no other stone: old -> use'; }
+              });
+              pool = { rows: ev.pre, title: 'Block ' + b + ' misses: the pool, in the order a miss looks' };
+            }
+            if (ev.rule !== 'new' && s < SL1) slide = { buf: ev.buf, from: ev.from, to: b, q: ease((s - SL0) / (SL1 - SL0)), stone: ev.rule === 'stone' };
             else if (s < 1) pulse = { blk: b, fr: clamp((s - SL1) / (1 - SL1)) };
           }
           if (!ev.rule || hide) return;
-          if (old >= 0 && s >= tH) { var ho = oi >= 0 ? S.bufs[oi].holds : 0; lines.push('   then hold block ' + b + (s >= tU ? ', unhold block ' + old + ': holds ' + (ho + 1) + ' -> ' + ho : '')); }
           if (s >= tU && stoneLine(ev)) lines.push(stoneLine(ev));
         } else if (e.kind === 'stop') {
-          var was = S.active, o2 = holdBlock(was, cur), st0 = stoneList(S.stones);
+          var was = S.active, st0 = stoneList(S.stones);
+          holdBlock(was, cur);                            /* it stops: it holds its block */
           S.active = e.next; cur = pos[e.next];
-          S.stones = []; S.walk = -1; S.own = false;     /* BufFileClearStone(): the switch drops the stones */
+          var rel = S.held[e.next];
+          holdBlock(e.next, -1);                          /* it reads again: it unholds its block */
+          dropStone(pos[was]);
+          var gone = S.stones.slice();                   /* its other stones go neutral, keeping their use */
+          S.stones = [rel]; S.walk = rel;               /* the block unheld: its first stone */
           if (!now) return;
           marks = {};
-          lines.push(pname(was) + ' stops in block ' + pos[was] + (o2 === -2 ? ': its hold is there already, no hold call' : ''));
-          lines.push('The switch drops its stone: block ' + st0 + '\'s buffer has no mark now.');
-          lines.push(pname(e.next) + ' reads next.');
+          lines.push(pname(was) + ' stops in block ' + pos[was] + ': it holds it.');
+          if (gone.length) lines.push('Its other stone' + (gone.length > 1 ? 's, block ' + stoneList(gone) + ', go' : ', block ' + gone[0] + ', goes') + ' neutral' + '.');
+          lines.push(pname(e.next) + ' reads next: it unholds block ' + rel + ', now its stone.');
+          marks[find(rel)] = { t: 'found, no read', c: 'good' };
         } else if (e.kind === 'tails') {
           if (!now) return;
-          var z = [];
-          S.bufs.forEach(function (x, i) { if (!x.holds && x.blk >= 0) z.push(i); });
-          function rank(i) { var k = S.stones.indexOf(S.bufs[i].blk); return k >= 0 ? k : 9; }
-          z.sort(function (a, b) { return rank(a) - rank(b) || S.bufs[a].lu - S.bufs[b].lu; });
+          var nz = 0;
+          S.bufs.forEach(function (x) { if (!x.holds && x.blk >= 0) nz++; });
           marks = {};
-          z.forEach(function (i) { var k = rank(i); marks[i] = k === 0 ? { t: 'stone: next', c: 'wrm' } : k < 9 ? { t: 'stone', c: 'wrm' } : { t: 'no holds', c: 'mut' }; });
-          lines = [z.length + ' buffers have no holds. Stones: block ' + stoneList(S.stones) + ',', 'blocks of the reader\'s own that it left behind.',
-            'The next new blocks take the stones, oldest first;', 'the other buffer stays where it is.'];
-          tails = z;
+          lines = [nz + ' buffers are not held: ' + S.stones.length + ' stones, ' + (nz - S.stones.length) + ' neutral' + '.', 'Stones: its block when it started, then blocks read in; two.',
+            'A miss takes the old stone, not the reader\'s block;', 'no such stone: the old neutral.'];
+          pool = { rows: poolRows(), title: 'The pool now: ' + S.bufs.length + ' buffers, in the order a miss looks' };
           lastWalk = false;
         }
       });
       if (base === null) base = S.reads;
-      /* the holds 0 buffers: the stone, or no holds, marked where nothing else is said */
-      S.bufs.forEach(function (x, i) {
-        if (x.holds || marks[i] || disp[i] || x.blk < 0) return;
-        marks[i] = isStone(x.blk) ? { t: 'stone', c: 'wrm' } : { t: 'no holds', c: 'mut' };
-      });
+      /* two or more of a grade: old and new, where nothing else is said */
+      function ends(list, c) {
+        if (list.length < 2) return;
+        [[list[0], G.older.t], [list[list.length - 1], G.newer.t]].forEach(function (q) { if (!marks[q[0]]) marks[q[0]] = { t: q[1], c: c }; });
+      }
+      if (!quiet) ends(S.stones.map(find).filter(function (i) { return i >= 0; }), 'wrm');
+      ends(S.bufs.map(function (x, i) { return i; }).filter(function (i) { var x = S.bufs[i]; return !x.holds && x.blk >= 0 && !isStone(x.blk); })
+        .sort(function (a, b) { return S.bufs[a].lu - S.bufs[b].lu; }), 'mut');
       var others = PT.map(function (b, i) { return i; }).filter(function (i) { return i !== A; });
-      if (step === 1) lines = [others.filter(function (i) { return i !== SPARE_BEHIND; }).map(pname).concat(['the write end']).join(' and ') + ' rest in their blocks: holds 1 each; so does ' + pname(A) + ', at the front.',
-        pname(SPARE_BEHIND) + ' has been reading: it holds block ' + PT[SPARE_BEHIND] + '; the block it left, ' + SPARE[0] + ', is its stone.',
-        'Block ' + NEU.join(', ') + ' has no holds either: ' + EXTRA + ' extra buffers in this replay.'];
-      if (step === 10) lines = ['A held buffer is never reused. A block not in a buffer:', '  fewer buffers than held + extra: a new buffer;', '  else the oldest stone, else the least recently used with holds 0.', 'Stepping on, a block of its own left becomes a stone (two at most);', 'a jump or a switch drops them.'];
+      if (step === 1) {
+        lines = [[pname(A) + ' (front)'].concat(others.filter(function (i) { return i !== SPARE_BEHIND; }).map(pname), ['the write end']).join(', ') + ': resting, hold 1 each.',
+          pname(SPARE_BEHIND) + ' is reading: it holds nothing;', 'its block ' + PT[SPARE_BEHIND] + ' and block ' + SPARE[0] + ', which it left, are its stones.',
+          'Block ' + NEU.join(', ') + ' is neutral: no holds, not a stone.',
+          'A miss takes the old stone, not the reader\'s block;', 'no such stone: the old neutral.'];
+        pool = { rows: poolRows(), title: 'The pool: ' + S.bufs.length + ' buffers, in the order a miss looks' };
+      }
+      if (step === 10) lines = ['A held buffer is never reused. A block not in a buffer:', '  the old stone, not the reader\'s block; else a new buffer', '  while fewer than held + 1 + extra; else the old neutral.', '  The block read in becomes a stone;', '  a jump leaves the block it left neutral.', 'A reader holds when it rests: its other stones go neutral.'];
 
       /* ---- drawing ---- */
       var X0 = 48, X1 = 1088, CW = (X1 - X0) / NBLK, SY = 104, SH = 40, BY = 158, BH = 48, BW = CW - 10, DIP = 50;
@@ -5800,8 +5823,10 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
           o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"/>');
           o.push('<text x="' + x + '" y="' + (y + 29) + '" text-anchor="middle" class="lbl mut" style="font-size:14px">buffer</text>');
         } else {
-          o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"' + (n ? '' : ' stroke-dasharray="5 3"') + (!n && isStone(bf.blk) && i !== moving ? ' style="stroke:var(--warm-fg);stroke-width:2"' : '') + '/>');
-          o.push('<text x="' + x + '" y="' + (y + (n ? 20 : 29)) + '" text-anchor="middle" class="lbl' + (n ? ' acc' : '') + '" style="font-size:15px;font-weight:600">holds ' + n + '</text>');
+          o.push('<rect x="' + (x - BW / 2) + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="4" class="boxacc"' + (n ? '' : ' stroke-dasharray="5 3"') + (!n && (i === moving ? slide.stone : isStone(bf.blk)) ? ' style="stroke:var(--warm-fg);stroke-width:2"' : '') + '/>');
+          var gs = !n && (i === moving ? slide.stone : isStone(bf.blk));   /* a stone moves on as a stone */
+          var gr = n ? G.hold.t + n : gs ? G.stone.t : G.neutral.t;
+          o.push('<text x="' + x + '" y="' + (y + (n ? 20 : 29)) + '" text-anchor="middle" class="lbl' + (n ? ' acc' : (gs ? ' wrm' : ' mut')) + '" style="font-size:15px;font-weight:600">' + gr + '</text>');
           var wt = '(' + hs.map(pname).join(', ') + ')';
           if (n) o.push('<text x="' + x + '" y="' + (y + 39) + '" text-anchor="middle" class="lbl acc" style="font-size:' + (wt.length > 12 ? 10 : 12) + 'px">' + esc(wt) + '</text>');
         }
@@ -5813,34 +5838,32 @@ PG_TEST_EXTRA=spill_bench meson test -C &lt;build&gt; test_spill/004_bench</pre>
         lines.forEach(function (t, i) {
           o.push('<text x="' + X0 + '" y="' + (290 + i * 28) + '" class="lbl" style="font-size:17px;white-space:pre' + '' + '">' + esc(t) + '</text>');
         });
-        if (tails) {
-          /* the buffer state: every buffer, its block, its holds, and why */
-          var BX = 620, BR = 1088, rows = S.bufs.map(function (x, i) { return i; }).sort(function (a, b) { return S.bufs[a].blk - S.bufs[b].blk; });
-          var g6 = '<rect x="' + (BX - 16) + '" y="258" width="' + (BR - BX + 32) + '" height="' + (44 + rows.length * 23) + '" rx="8" class="panel"/>';
-          g6 += '<text x="' + BX + '" y="281" class="lbl" style="font-size:15px;font-weight:600">The pool now: ' + S.bufs.length + ' buffers</text>';
-          rows.forEach(function (i, k) {
-            var x = S.bufs[i], y = 305 + k * 23, why;
-            if (x.holds) why = holdersOf(x.blk).map(function (h) { return h === S.active ? pname(h) + ' (reading)' : pname(h); }).join(', ');
-            else why = S.stones.indexOf(x.blk) === 0 ? 'the oldest stone: next to go' : isStone(x.blk) ? 'a stone: after it' : 'no holds, not a stone';
-            g6 += '<text x="' + BX + '" y="' + y + '" class="lbl mono" style="font-size:14px">block ' + x.blk + '</text>';
-            g6 += '<text x="' + (BX + 90) + '" y="' + y + '" class="lbl' + (x.holds ? ' acc' : '') + '" style="font-size:14px;font-weight:600">holds ' + x.holds + '</text>';
-            g6 += '<text x="' + (BX + 170) + '" y="' + y + '" class="lbl' + (x.holds ? '' : (isStone(x.blk) ? ' wrm' : ' mut')) + '" style="font-size:14px">' + esc(why) + '</text>';
+        if (pool) {
+          /* the pool in the order a miss looks at it: grade, block, why */
+          var BX = 620, BR = 1088;
+          var g6 = '<rect x="' + (BX - 16) + '" y="258" width="' + (BR - BX + 32) + '" height="' + (44 + pool.rows.length * 23) + '" rx="8" class="panel"/>';
+          g6 += '<text x="' + BX + '" y="281" class="lbl" style="font-size:15px;font-weight:600">' + esc(pool.title) + '</text>';
+          pool.rows.forEach(function (r, k) {
+            var y = 305 + k * 23, fw = r.use ? ';font-weight:700' : '';
+            g6 += '<text x="' + BX + '" y="' + y + '" class="lbl mono" style="font-size:14px' + fw + '">block ' + r.blk + '</text>';
+            g6 += '<text x="' + (BX + 90) + '" y="' + y + '" class="lbl ' + r.c + '" style="font-size:14px;font-weight:600">' + r.grade + '</text>';
+            g6 += '<text x="' + (BX + 170) + '" y="' + y + '" class="lbl' + (r.use ? ' acc' : r.c === 'acc' ? '' : ' ' + r.c) + '" style="font-size:14px' + fw + '">' + esc(r.why) + '</text>';
           });
           o.push(g6);
         }
         if (step === 10) {
           var TX = 700, TR = 1088, held = nheld();
           var g5 = '<g opacity="' + p.toFixed(3) + '"><rect x="' + (TX - 16) + '" y="262" width="' + (TR - TX + 32) + '" height="176" rx="8" class="panel"/>';
-          [[pos.length + ' read pointers, their blocks', pos.length + ' held'], ['write end', '1 held'], ['extra (temp_file_extra_buffers, ' + EXTRA + ' here)', EXTRA + ' buffers']].forEach(function (r, k) {
-            var y = 292 + k * 30;
+          [[(pos.length - 1) + ' resting read pointers, their blocks', (pos.length - 1) + ' held'], ['write end', '1 held'], ['the reader\'s block', '1'], ['extra (temp_file_extra_buffers, ' + EXTRA + ' here)', EXTRA + ' buffers']].forEach(function (r, k) {
+            var y = 288 + k * 24;
             g5 += '<text x="' + TX + '" y="' + y + '" class="lbl" style="font-size:16px">' + esc(r[0]) + '</text>';
             g5 += '<text x="' + TR + '" y="' + y + '" text-anchor="end" class="lbl" style="font-size:16px;font-weight:600">' + esc(r[1]) + '</text>';
           });
-          g5 += '<path d="M' + TX + ' 368 H' + TR + '" class="lnm"/>';
-          if (held + EXTRA !== S.bufs.length) throw new Error('replays.A7: the count must match the pool');
-          g5 += '<text x="' + TX + '" y="394" class="lbl" style="font-size:16px;font-weight:600">pool grows to held blocks + extra</text>';
-          g5 += '<text x="' + TR + '" y="394" text-anchor="end" class="lbl acc" style="font-size:16px;font-weight:600">' + held + ' + ' + EXTRA + ' = ' + (held + EXTRA) + '</text>';
-          g5 += '<text x="' + TX + '" y="420" class="lbl mut" style="font-size:14px">' + 'default 1: read pointers + 2; fewer if they share a block' + '</text>';
+          g5 += '<path d="M' + TX + ' 376 H' + TR + '" class="lnm"/>';
+          if (held + 1 + EXTRA !== S.bufs.length) throw new Error('replays.A7: the count must match the pool');
+          g5 += '<text x="' + TX + '" y="400" class="lbl" style="font-size:16px;font-weight:600">pool grows to held + 1 + extra</text>';
+          g5 += '<text x="' + TR + '" y="400" text-anchor="end" class="lbl acc" style="font-size:16px;font-weight:600">' + held + ' + 1 + ' + EXTRA + ' = ' + (held + 1 + EXTRA) + '</text>';
+          g5 += '<text x="' + TX + '" y="424" class="lbl mut" style="font-size:14px">' + 'default 1: read pointers + 2; fewer if they share a block' + '</text>';
           o.push(g5 + '</g>');
         }
       }
